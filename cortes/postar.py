@@ -1,0 +1,182 @@
+"""Postagem no TikTok via navegador automatizado (tiktok-uploader + cookies exportados do Chrome)."""
+import logging, time, datetime as dt, json, re, sys, subprocess, tempfile, unicodedata
+from pathlib import Path
+
+log = logging.getLogger("postar")
+
+
+def pode_postar(db, cfg):
+    tk = cfg["tiktok"]
+    if not tk.get("postar_automatico"):
+        return False
+    agora = dt.datetime.now()
+    if not (tk["horario_inicio"] <= agora.hour < tk["horario_fim"]):
+        return False
+    hoje = dt.datetime.combine(agora.date(), dt.time()).timestamp()
+    n_hoje = db.q("SELECT COUNT(*) n FROM cortes WHERE postado>=?", hoje)[0]["n"]
+    if n_hoje >= tk["max_posts_por_dia"]:
+        return False
+    ult = db.q("SELECT MAX(postado) m FROM cortes")[0]["m"]
+    if ult and agora.timestamp() - ult < tk["intervalo_min_entre_posts_h"] * 3600:
+        return False
+    return True
+
+
+JS_LIMPA = """() => {
+  document.querySelectorAll('#react-joyride-portal, .react-joyride__overlay, .react-joyride__spotlight, [class*="joyride"]').forEach(e => e.remove());
+  for (const b of document.querySelectorAll('button')) {
+    const t = (b.innerText || '').trim().toLowerCase();
+    if (['pular','skip','entendi','got it','ok','fechar','close','agora não','not now'].includes(t) && b.closest('[role=dialog], [class*=joyride], [class*=tooltip], [class*=Tour], [class*=tour]')) b.click();
+  }
+}"""
+
+
+def limpar_overlays(page):
+    """Remove tutoriais/tours e pop-ups que o TikTok Studio coloca por cima da página."""
+    try:
+        page.keyboard.press("Escape")
+        page.evaluate(JS_LIMPA)
+    except Exception:
+        pass
+
+
+def _com_limpeza(fn):
+    def w(page, *a, **k):
+        limpar_overlays(page)
+        r = fn(page, *a, **k)
+        limpar_overlays(page)
+        return r
+    return w
+
+
+def _post_video_robusto(page):
+    """Substitui o clique do tiktok-uploader: acha o botão Publicar/Post em PT ou EN e confirma."""
+    seletores = [
+        "xpath=//button[@data-e2e='post_video_button']",
+        "xpath=//button[normalize-space()='Publicar' or .//*[normalize-space()='Publicar']]",
+        "xpath=//button[normalize-space()='Post' or .//*[normalize-space()='Post']]",
+    ]
+    btn, fim = None, time.time() + 420  # espera o upload/processamento terminar (até 7 min)
+    while time.time() < fim and btn is None:
+        limpar_overlays(page)
+        for s in seletores:
+            try:
+                loc = page.locator(s).last
+                if loc.count() and loc.is_visible():
+                    dis = (loc.get_attribute("data-disabled") or loc.get_attribute("aria-disabled") or "").lower()
+                    if dis != "true" and loc.is_enabled():
+                        btn = loc
+                        break
+            except Exception:
+                pass
+        if btn is None:
+            time.sleep(3)
+    if btn is None:
+        raise RuntimeError("botão Publicar não ficou disponível")
+    limpar_overlays(page)
+    btn.scroll_into_view_if_needed()
+    btn.click()
+    log.info("Clicou em Publicar")
+    for txt in ("Publicar agora", "Post now"):
+        try:
+            b = page.locator(f"xpath=//button[normalize-space()='{txt}' or .//*[normalize-space()='{txt}']]")
+            if b.first.is_visible(timeout=4000):
+                b.first.click()
+                break
+        except Exception:
+            pass
+    for _ in range(45):
+        try:
+            if "/content" in page.url or "/manage" in page.url:
+                return
+            if page.locator("xpath=//*[contains(.,'foi publicado') or contains(.,'been uploaded') or "
+                            "contains(.,'Video published') or contains(.,'Vídeo publicado')]").count():
+                return
+        except Exception:
+            pass
+        time.sleep(2)
+    log.warning("Não vi a confirmação, mas o clique em Publicar foi feito — considerando postado.")
+
+
+def _postar_direto(cfg, arquivo, descricao):
+    import tiktok_uploader.upload as U
+    if not getattr(U, "_mbtake_patch", False):
+        for nome in ("_remove_split_window", "_set_interactivity", "_set_description"):
+            setattr(U, nome, _com_limpeza(getattr(U, nome)))
+        U._post_video = _post_video_robusto
+        U._mbtake_patch = True
+    tk = cfg["tiktok"]
+    base = Path(cfg["_base"])
+    txt, js = base / "cookies_tiktok.txt", base / "cookies_tiktok.json"
+    if txt.exists():
+        auth = {"cookies": str(txt)}
+    elif js.exists():
+        auth = {"cookies_list": json.loads(js.read_text(encoding="utf-8"))}
+    else:
+        auth = {"sessionid": tk["sessionid"]}
+    falhas = U.upload_video(str(arquivo), description=descricao[:2000],
+                            browser=tk.get("navegador", "chrome"), headless=False, **auth)
+    if falhas:
+        raise RuntimeError("upload falhou (veja o log acima)")
+
+
+# ------------------------------------------------------------ hashtags
+def _sem_acento(t):
+    return "".join(ch for ch in unicodedata.normalize("NFD", t) if unicodedata.category(ch) != "Mn")
+
+
+def limpar_hashtags(descricao, maximo=6):
+    """Junta todas as hashtags numa linha só, sem repetidas, sem acento e separadas por espaço."""
+    tags, vistas = [], set()
+    for t in re.findall(r"#(\w+)", descricao):
+        t = _sem_acento(t)
+        if t and t.lower() not in vistas:
+            vistas.add(t.lower())
+            tags.append("#" + t)
+    linhas = []
+    for ln in descricao.splitlines():
+        ln = re.sub(r"\s*#\w+", "", ln).rstrip()
+        linhas.append(ln)
+    credito = [ln for ln in linhas if "Crédito" in ln]
+    corpo = [ln for ln in linhas if "Crédito" not in ln]
+    texto = "\n".join(corpo).strip()
+    texto = re.sub(r"\n{3,}", "\n\n", texto)
+    partes = [texto] if texto else []
+    if tags:
+        partes.append(" ".join(tags[:maximo]))
+    partes += [c.strip() for c in credito]
+    return "\n\n".join(partes)
+
+
+# ------------------------------------------------------------ postagem
+def postar(cfg, arquivo, descricao):
+    """Posta em um processo separado: o Playwright só funciona 1 vez por processo,
+    então cada upload ganha um Python novo (corrige o erro 'Sync API inside the asyncio loop')."""
+    descricao = limpar_hashtags(descricao)
+    base = Path(cfg["_base"])
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8", dir=base / "tmp") as f:
+        json.dump({"cfg": cfg, "arquivo": str(arquivo), "descricao": descricao}, f, default=str, ensure_ascii=False)
+        payload = f.name
+    try:
+        r = subprocess.run([sys.executable, "-m", "cortes.postar", payload], cwd=str(base),
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+    finally:
+        try:
+            Path(payload).unlink()
+        except OSError:
+            pass
+    for ln in (r.stdout + r.stderr).splitlines()[-25:]:
+        if ln.strip():
+            log.info("[upload] %s", ln.strip())
+    if r.returncode != 0:
+        raise RuntimeError(f"upload falhou (código {r.returncode}) — veja as linhas [upload] acima")
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    dados = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    try:
+        _postar_direto(dados["cfg"], dados["arquivo"], dados["descricao"])
+    except Exception as e:
+        print(f"ERRO: {e}", file=sys.stderr)
+        sys.exit(1)

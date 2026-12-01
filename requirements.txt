@@ -1,0 +1,7 @@
+yt-dlp[default,curl-cffi]
+groq
+pyyaml
+requests
+tiktok-uploader
+opencv-python-headless>=4.9,<5
+faster-whisper

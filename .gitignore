@@ -1,0 +1,26 @@
+# Ferramentas instaladas (cada PC baixa as suas com instalar.bat)
+venv/
+ffmpeg/
+bin/
+cache/
+tmp/
+# Tudo que o agente produz rodando
+trabalho/
+prontos/
+postados/
+descartados/
+teste/
+logs/
+dados/
+perfil_tiktok/
+# Cópias antigas (o Git substitui)
+backup_*/
+__pycache__/
+*.db
+*.log
+*.mp4
+RELATORIO.txt
+*.flag
+# Segredos — ver docs/decisoes/ADR-002
+.env
+cookies*.txt

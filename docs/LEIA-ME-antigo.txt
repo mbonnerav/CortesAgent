@@ -1,0 +1,53 @@
+AGENTE DE CORTES PARA TIKTOK
+============================
+
+O QUE ELE FAZ (sozinho, enquanto o PC estiver ligado)
+- A cada 6h puxa os assuntos em alta no Brasil (Google Trends) e coloca para teste
+- Escolhe um tema, acha no YouTube o video mais visto (ou o mais novo dos seus canais)
+- Baixa, transcreve (Groq, gratis) e a IA escolhe os 3 melhores momentos
+- Gera o corte 9:16: fundo desfocado, titulo-gancho no topo, legenda palavra a palavra
+- Posta no TikTok (max 3/dia, espacados, entre 9h e 23h), com credito do canal
+- 24h depois le as views de cada post e:
+    * tema que da view  -> insiste e cria subtemas parecidos
+    * tema que nao da   -> abandona (depois de 3 posts medidos)
+- Abra RELATORIO.txt para ver quais temas estao ativos/abandonados e a media de views
+
+INSTALACAO (uma vez)
+1. Deixe a pasta em D:\CortesAgent e de dois cliques em instalar.bat
+   (Python, ffmpeg e caches ficam todos no D:)
+2. Chave da Groq: https://console.groq.com/keys -> Create API Key -> cole em config.yaml
+3. sessionid do TikTok:
+   - Entre no tiktok.com no Chrome com a conta do canal
+   - F12 -> aba Application (Aplicativo) -> Cookies -> https://www.tiktok.com
+   - Copie o valor de "sessionid" e cole em config.yaml (e seu usuario sem @)
+   - Se sair da conta no navegador, o sessionid muda: cole o novo
+4. Rode testar.bat (1 ciclo) e veja se aparece um corte na pasta "prontos"
+5. Rode iniciar.bat. Ele tambem abre sozinho quando o Windows liga.
+
+CORTES v3 (24/11/2026) — tudo ajustavel no config.yaml
+- Duracao (secao "duracao", medida no video FINAL, ja sem silencios):
+    MIN_SEC=40 (abaixo disso NUNCA posta), ideal ALVO_MIN=61 a ALVO_MAX=90,
+    MAX_SEC=180 so com nota alta da IA. Corte curto junta frases inteiras vizinhas.
+- Transcricao: Whisper "small" local na CPU (secao "whisper"); se falhar, usa a Groq.
+- IA da notas 0-10: gancho (3s), curiosidade, virada e final em suspense.
+- Video: comeca no gancho (teaser de 2-3s se o gancho esta no meio), jump cut em
+  pausas > 0,6s, legenda de 2-4 palavras, pergunta no topo nos 3 primeiros segundos.
+- Serie (secao "serie", banco dados\cortes.db): corte com continuacao na fonte sai
+  como "Parte 1". A cada 2h (por 72h) le as views: >= VIEWS_PARTE2 (250) ou comentario
+  "parte 2"/"continua" -> faz a Parte 2 a partir do fim da Parte 1 (ate 3 partes).
+- testar_cortes.bat: roda tudo num video SEM POSTAR e simula a Parte 2 (pasta teste\).
+
+PASTAS
+- prontos\   cortes na fila (.mp4 + .txt com a legenda do post)
+- postados\  o que ja foi pro TikTok
+- logs\      historico (agente.log)
+- dados\     banco com temas, cortes e views
+
+DICAS
+- Quer so revisar antes de postar? Em config.yaml: postar_automatico: false
+- Ao postar abre uma janela do Chrome por ~1 min: nao feche.
+- Se o YouTube bloquear downloads, exporte cookies do YouTube (extensao
+  "Get cookies.txt LOCALLY") e salve como cookies_youtube.txt nesta pasta.
+- Se algo parar de baixar/postar, rode atualizar.bat (YouTube/TikTok mudam).
+- Para desligar o inicio automatico: apague AgenteCortes.bat em
+  shell:startup (Win+R -> shell:startup).

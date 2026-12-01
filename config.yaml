@@ -1,0 +1,126 @@
+# ============================================================
+#  CONFIGURAÇÃO DO AGENTE DE CORTES — edite só o que precisar
+# ============================================================
+
+# 1) Chave GRATUITA da Groq (transcrição + IA que escolhe os cortes)
+groq_api_key: "${GROQ_API_KEY}"
+
+# 2) TikTok
+tiktok:
+  usuario: "mbtake99"
+  sessionid: "${TIKTOK_SESSIONID}"
+  sec_uid: "MS4wLjABAAAAKJcysQ3AGOxyKeEFTserxchdUcQ2KEk0ZzxBuwND8fjz-jiZtTwmPLDiLWJtSlht"
+  # Cookies para o yt-dlp ler o perfil/comentários (ordem: navegador > arquivo > sessionid acima)
+  cookies_navegador: ""          # ex.: "firefox" ou "edge" (o Chrome aberto costuma bloquear a leitura)
+  cookies_arquivo: "cookies_tiktok.txt"  # cookies.txt formato Netscape, na pasta do agente
+  aprovacao_manual: false       # true = nada posta sem você aprovar no painel
+  postar_automatico: true        # false = só gera os cortes na pasta "prontos"
+  navegador: "chrome"            # chrome ou edge
+  max_posts_por_dia: 3           # mais que isso aumenta risco de bloqueio
+  intervalo_min_entre_posts_h: 3.5 # espaçamento mínimo entre posts (horas)
+  horario_inicio: 11              # só posta entre 9h...
+  horario_fim: 23                # ...e 23h
+  hashtags_fixas: "#GTA6 #GTAVI #cortes"
+
+# 3) Canais do YouTube que você quer cortar sempre (pode deixar vazio)
+temas_visuais: []               # desligado: canal focado em GTA 6
+                                # (antigos: primitive building, construção do zero, timelapse...)
+
+canais_bloqueados:               # canais que nunca usar (direitos autorais)
+  - "CazéTV"
+
+canais:
+  # - "https://www.youtube.com/@flowpodcast"
+
+# 4) Temas iniciais (o agente insiste nos que dão view e abandona os que não dão)
+temas_iniciais:
+  - "GTA 6 bugs engraçados"
+  - "GTA 6 glitch insano"
+  - "GTA 6 bug streamer"
+  - "Cellbit GTA 6 bug"
+  - "Cosky GTA 6 bug"
+  - "GTA 6 mistérios"
+  - "GTA 6 segredos easter eggs"
+  - "GTA 6 easter egg escondido"
+  - "GTA 6 lendas urbanas"
+  - "GTA 6 teorias"
+  - "GTA 6 curiosidades que ninguém percebeu"
+
+# 5) Comportamento
+agente:
+  foco:                         # tema precisa ter 1 palavra de CADA grupo (apague para voltar a variar)
+    - ["gta"]
+    - ["bug", "glitch", "mistério", "misterio", "segredo", "easter egg", "lenda", "teoria", "curiosidade"]
+  intervalo_ciclo_min: 30
+  fila_minima: 6
+  cortes_por_video: 3
+  video_fonte_min_min: 6
+  video_fonte_max_min: 90
+  chance_explorar: 0.25
+  posts_para_julgar_tema: 3
+  horas_para_medir: 2
+  idioma: "pt"
+  nota_minima: 7
+  min_views_dia: 3000            # só usa vídeos-fonte que estão bombando (views por dia)                # IA descarta cortes com nota abaixo disso
+  recencia: "semana"            # semana, mes ou ano: idade máxima dos vídeos-fonte
+
+# 5b) Duração do vídeo FINAL (já sem os silêncios), em segundos
+duracao:
+  MIN_SEC: 40        # abaixo disso o corte NUNCA é postado
+  ALVO_MIN: 61       # curto demais? junta frases vizinhas até passar disso
+  ALVO_MAX: 90       # duração ideal: ALVO_MIN a ALVO_MAX
+  MAX_SEC: 180       # teto absoluto (só quando o trecho segura bem)
+  NOTA_PARA_LONGO: 8 # nota mínima da IA para passar de ALVO_MAX
+
+# 5c) Série Parte 1 / 2 / 3 (banco: dados/cortes.db)
+serie:
+  VIEWS_PARTE2: 250          # views para liberar a próxima parte
+  MAX_PARTES: 3
+  INTERVALO_VIEWS_H: 2       # de quanto em quanto tempo confere views/comentários
+  JANELA_H: 72               # acompanha cada post por até 72h
+  RECAP_SEC: 2.5             # a parte seguinte começa com o final da anterior
+  RESTANTE_MIN_SEC: 61       # só vira "Parte 1" se sobrar pelo menos isso de vídeo depois do corte
+
+# 6) Vídeo
+video:
+  encoder: "auto"
+  qualidade_fonte: 1080
+  cortar_silencios: true          # remove pausas (ritmo de TikTok)
+  silencio_max_s: 0.6             # pausa maior que isso vira jump cut
+  teaser: true                    # gancho no meio? os 2-3s mais fortes vão para o começo
+  cor_legenda: "&H0000FFFF"
+
+# 6b) Transcrição: Whisper local (CPU). Se falhar, usa a Groq como antes.
+whisper:
+  local: true
+  modelo: "small"
+  dispositivo: "cpu"              # a RX 580 (AMD) não é suportada pelo faster-whisper; CPU com int8
+  threads: 4
+
+# 7) IA (Groq)
+ia:
+  modelo_texto: "openai/gpt-oss-120b"   # se der limite, use "openai/gpt-oss-20b"
+  modelo_audio: "whisper-large-v3-turbo"
+  # Rodízio: quando um modelo bate no limite grátis, passa para o próximo.
+  # Para adicionar mais IAs grátis, cole a chave em "chave" (deixe modelos vazio que ele descobre sozinho).
+  provedores:
+    - nome: freellmapi      # roteador no seu PC (tenta primeiro)
+      url: "http://127.0.0.1:31415/v1"
+      chave: "${FREELLMAPI_KEY}"
+      modelos: ["auto:default"]
+    - nome: groq            # usa a groq_api_key lá de cima
+      url: "https://api.groq.com/openai/v1"
+      modelos: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "minimaxai/minimax-m2.7", "openai/gpt-oss-20b"]
+    - nome: groq2           # segunda conta Groq (limite próprio)
+      url: "https://api.groq.com/openai/v1"
+      chave: "${GROQ2_API_KEY}"
+      modelos: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "minimaxai/minimax-m2.7", "openai/gpt-oss-20b"]
+    - nome: cerebras        # grátis: https://cloud.cerebras.ai
+      url: "https://api.cerebras.ai/v1"
+      chave: "${CEREBRAS_API_KEY}"
+    - nome: gemini          # grátis: https://aistudio.google.com/apikey
+      url: "https://generativelanguage.googleapis.com/v1beta/openai"
+      chave: "${GEMINI_API_KEY}"
+    - nome: openrouter      # grátis: https://openrouter.ai/keys
+      url: "https://openrouter.ai/api/v1"
+      chave: "${OPENROUTER_API_KEY}"

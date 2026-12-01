@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#140f24">
+<link rel="icon" href="/logo">
+<title>Mb Take · Central</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#140f24;      /* fundo: noite de Vice City */
+  --deck:#1c1631;       /* superfícies */
+  --deck2:#251d3f;
+  --line:#33294f;
+  --ink:#f6f0ff;
+  --mute:#a196bf;
+  --faint:#6f6590;
+  --pink:#ff3d8b;       /* neon */
+  --sun:#ff9f43;        /* pôr do sol */
+  --sea:#34d6c8;        /* mar */
+  --ok:#52e08f;--warn:#ffc44d;--bad:#ff5d6c;
+  --disp:"Bricolage Grotesque","Segoe UI",system-ui,sans-serif;
+  --body:"IBM Plex Sans","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--night);color:var(--ink);font:14px/1.5 var(--body)}
+body{background:
+  radial-gradient(900px 420px at 85% -10%,rgba(255,61,139,.13),transparent 60%),
+  radial-gradient(700px 380px at 10% 110%,rgba(52,214,200,.07),transparent 60%),var(--night);min-height:100vh}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+input,textarea{font:inherit;color:var(--ink)}
+:focus-visible{outline:2px solid var(--sea);outline-offset:2px;border-radius:6px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.app{display:grid;grid-template-columns:228px 1fr;min-height:100vh}
+
+/* ---------------- lateral ---------------- */
+aside{position:sticky;top:0;height:100vh;padding:22px 14px;display:flex;flex-direction:column;gap:4px;border-right:1px solid var(--line);background:rgba(20,15,36,.7);backdrop-filter:blur(8px)}
+.brand{display:flex;gap:11px;align-items:center;padding:0 8px 22px}
+.brand img{width:40px;height:40px;border-radius:50%;background:#000;object-fit:cover}
+.brand b{font:800 17px/1.1 var(--disp);display:block}
+.brand span{color:var(--mute);font-size:12px}
+.nav{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:10px;color:var(--mute);font-weight:600;text-align:left;width:100%}
+.nav:hover{color:var(--ink);background:var(--deck)}
+.nav.on{color:var(--ink);background:var(--deck2);box-shadow:inset 3px 0 0 var(--pink)}
+.nav svg{width:18px;height:18px;flex:none}
+.nav .ct{margin-left:auto;font-size:11px;padding:1px 8px;border-radius:20px;background:var(--deck2);color:var(--mute)}
+.nav .ct.hot{background:var(--pink);color:#fff}
+.switches{margin-top:auto;padding:12px;border-radius:12px;background:var(--deck);display:flex;flex-direction:column;gap:10px;font-size:13px}
+.switches label{display:flex;justify-content:space-between;align-items:center;cursor:pointer;color:var(--mute)}
+.sw{width:36px;height:20px;border-radius:20px;background:var(--deck2);position:relative;transition:.2s;flex:none;border:1px solid var(--line)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:var(--faint);transition:.2s}
+.sw.on{background:var(--ok);border-color:var(--ok)}.sw.on::after{left:18px;background:#fff}
+
+/* ---------------- área principal ---------------- */
+main{padding:26px 34px 70px;max-width:1380px;width:100%;min-width:0}
+.top{display:flex;align-items:center;gap:14px;margin-bottom:24px}
+.top h1{font:800 26px/1.1 var(--disp);letter-spacing:-.4px}
+.state{display:inline-flex;gap:8px;align-items:center;padding:5px 12px 5px 10px;border-radius:30px;font-size:12.5px;font-weight:600;background:var(--deck);border:1px solid var(--line)}
+.state i{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.state.ok i{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.state.bad i{background:var(--bad)}
+.top .sp{flex:1}
+.top small{color:var(--faint);font-size:12px}
+.btn{padding:8px 14px;border-radius:10px;font-weight:600;font-size:13px;border:1px solid var(--line);background:var(--deck)}
+.btn:hover{border-color:var(--mute)}
+.btn.hot{background:var(--pink);border-color:var(--pink);color:#fff}
+.btn.hot:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent}
+.btn:disabled{opacity:.45;cursor:default}
+.view{display:none}.view.on{display:block}
+h2{font:700 18px/1.2 var(--disp);margin-bottom:12px}
+.panel{background:var(--deck);border:1px solid var(--line);border-radius:16px;padding:18px}
+.muted{color:var(--mute)}.faint{color:var(--faint)}
+.empty{padding:28px;text-align:center;color:var(--mute)}
+
+/* ---------------- central: próximo post ---------------- */
+.stage{display:grid;grid-template-columns:auto 1fr;gap:28px;padding:22px;border-radius:20px;margin-bottom:18px;
+  background:linear-gradient(120deg,rgba(255,61,139,.16),rgba(255,159,67,.08) 45%,rgba(52,214,200,.05)),var(--deck);
+  border:1px solid rgba(255,61,139,.28)}
+.phone{width:216px;aspect-ratio:9/16;border-radius:22px;overflow:hidden;background:#000;position:relative;border:3px solid #000;box-shadow:0 18px 50px rgba(0,0,0,.45),0 0 0 1px var(--line)}
+.phone video{width:100%;height:100%;object-fit:cover;display:block}
+.phone .none{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute);font-size:13px}
+.next{display:flex;flex-direction:column;min-width:0}
+.next .when{color:var(--sun);font-weight:600;font-size:13px}
+.count{font:800 64px/1 var(--disp);letter-spacing:-2px;font-variant-numeric:tabular-nums;margin:6px 0 10px;
+  background:linear-gradient(90deg,var(--ink),#ffd2e4);-webkit-background-clip:text;background-clip:text;color:transparent}
+.count.small{font-size:30px;letter-spacing:-.5px}
+.next h3{font:700 22px/1.2 var(--disp);max-width:28ch}
+.next .meta{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.chip{font-size:12px;padding:3px 10px;border-radius:20px;background:rgba(52,214,200,.1);color:var(--sea);border:1px solid rgba(52,214,200,.2)}
+.chip.warn{background:rgba(255,196,77,.1);color:var(--warn);border-color:rgba(255,196,77,.25)}
+.chip.bad{background:rgba(255,93,108,.1);color:var(--bad);border-color:rgba(255,93,108,.25)}
+.chip.ok{background:rgba(82,224,143,.1);color:var(--ok);border-color:rgba(82,224,143,.25)}
+.chip.plain{background:var(--deck2);color:var(--mute);border-color:var(--line)}
+.legenda{color:var(--mute);font-size:13px;max-width:62ch;white-space:pre-line;max-height:60px;overflow:hidden}
+.next .acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+
+/* linha do dia */
+.day{margin-top:auto;padding-top:22px}
+.day .lab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-bottom:8px}
+.track{position:relative;height:38px;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--line)}
+.track .past{position:absolute;left:0;top:0;bottom:0;border-radius:10px 0 0 10px;background:linear-gradient(90deg,rgba(255,159,67,.0),rgba(255,159,67,.14))}
+.track .nowline{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--sun);border-radius:2px}
+.mark{position:absolute;top:50%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700}
+.mark.done{background:var(--ok);color:#06261a}
+.mark.plan{background:transparent;border:2px dashed var(--pink);color:var(--pink)}
+.track .hrs{position:absolute;bottom:-20px;font-size:11px;color:var(--faint);transform:translateX(-50%)}
+
+/* grade de baixo */
+.grid2{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:18px}
+.checks{display:flex;flex-direction:column}
+.chk{display:grid;grid-template-columns:14px 130px 1fr;gap:12px;align-items:start;padding:10px 2px;border-top:1px solid var(--line)}
+.chk:first-child{border-top:0}
+.chk i{width:10px;height:10px;border-radius:50%;margin-top:6px}
+.chk i.ok{background:var(--ok)}.chk i.aviso{background:var(--warn)}.chk i.erro{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.chk b{font-weight:600}
+.chk .d{color:var(--faint);font-size:12px;margin-top:2px}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);gap:1px;background:var(--line);border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+.num{background:var(--deck);padding:14px 16px}
+.num b{display:block;font:800 26px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.num span{font-size:12px;color:var(--mute)}
+.cut form{display:flex;flex-direction:column;gap:10px}
+.cut input[type=text]{width:100%;padding:11px 13px;border-radius:10px;background:var(--night);border:1px solid var(--line)}
+.cut input[type=text]:focus{border-color:var(--pink);outline:none}
+.cut .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.cut .row input{width:96px}
+.cut .row label{font-size:12px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.peds{margin-top:12px;display:flex;flex-direction:column;gap:6px}
+.ped{display:flex;gap:10px;align-items:center;font-size:12.5px;padding:8px 10px;border-radius:10px;background:var(--night)}
+.ped .u{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed{display:flex;flex-direction:column}
+.ev{display:grid;grid-template-columns:44px 18px 1fr;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.ev:first-child{border-top:0}
+.ev .t{color:var(--faint);font-variant-numeric:tabular-nums;font-size:12px;padding-top:1px}
+.ev .k{width:8px;height:8px;border-radius:50%;margin-top:7px}
+.k.post{background:var(--pink)}.k.corte{background:var(--ok)}.k.erro{background:var(--bad)}.k.aviso{background:var(--warn)}.k.info{background:var(--faint)}.k.detalhe{background:var(--line)}
+.ev .m{min-width:0;overflow-wrap:anywhere}
+
+/* ---------------- fila ---------------- */
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:16px;flex-wrap:wrap}
+.bar .sp{flex:1}
+.clips{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:16px}
+.clip{background:var(--deck);border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
+.clip.first{border-color:var(--pink);box-shadow:0 0 0 1px var(--pink)}
+.clip.rev{border-color:rgba(255,196,77,.55)}
+.vid{position:relative;aspect-ratio:9/16;background:#000;cursor:pointer}
+.vid video{width:100%;height:100%;object-fit:cover;display:block}
+.vid .ov{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(transparent 60%,rgba(0,0,0,.7))}
+.vid .ov span{width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.18);backdrop-filter:blur(6px);display:grid;place-items:center}
+.vid.playing .ov{opacity:0}
+.tagpos{position:absolute;top:9px;left:9px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:rgba(0,0,0,.65)}
+.tagpos.n1{background:var(--pink)}
+.tagdur{position:absolute;top:9px;right:9px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;background:rgba(0,0,0,.65)}
+.clip .bd{padding:12px;display:flex;flex-direction:column;gap:7px;flex:1}
+.clip h4{font:700 14px/1.25 var(--disp)}
+.clip .nota{font-size:12px;color:var(--mute)}
+.clip .acts{display:flex;gap:6px;margin-top:auto;padding-top:6px;flex-wrap:wrap}
+.clip .acts .main{display:flex;gap:6px;width:100%}
+.clip .acts .icons{display:flex;gap:6px;width:100%;justify-content:flex-end}
+.ib{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;background:var(--deck2);border:1px solid var(--line);flex:none}
+.ib:hover{border-color:var(--mute)}
+.ib svg{width:16px;height:16px}
+.clip .acts .btn{flex:1;padding:8px 6px;font-size:12.5px;white-space:nowrap}
+
+/* ---------------- tabelas ---------------- */
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:12px;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid rgba(51,41,79,.6);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+.bars{display:inline-block;height:6px;border-radius:4px;background:linear-gradient(90deg,var(--pink),var(--sun));vertical-align:middle;margin-right:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{padding:7px 12px;font-size:12.5px;color:var(--mute)}
+.seg button.on{background:var(--deck2);color:var(--ink)}
+.addt{display:flex;gap:8px}
+.addt input{padding:8px 12px;border-radius:10px;background:var(--night);border:1px solid var(--line);width:260px}
+
+/* atividade */
+.logv .ev{grid-template-columns:90px 18px 110px 1fr}
+.logv .mod{color:var(--faint);font-size:12px}
+
+/* modal */
+.mod-bg{position:fixed;inset:0;background:rgba(8,5,16,.7);display:none;place-items:center;z-index:40;padding:20px}
+.mod-bg.on{display:grid}
+.modal{background:var(--deck);border:1px solid var(--line);border-radius:18px;padding:20px;width:min(560px,100%)}
+.modal textarea{width:100%;min-height:160px;padding:12px;border-radius:10px;background:var(--night);border:1px solid var(--line);margin:10px 0 14px;resize:vertical}
+.modal .acts{display:flex;gap:8px;justify-content:flex-end}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(30px);opacity:0;background:var(--ink);color:var(--night);font-weight:600;padding:10px 18px;border-radius:12px;transition:.25s;z-index:60}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+/* telas menores (o celular vem depois; aqui só não quebrar) */
+@media (max-width:1100px){.grid2{grid-template-columns:1fr}.nums{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:760px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap}.brand,.switches{display:none}.nav{width:auto}main{padding:18px}.stage{grid-template-columns:1fr}.phone{width:180px;margin:auto}.count{font-size:44px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand"><img src="/logo" alt=""><div><b>Mb Take</b><span id="usr">@mbtake99</span></div></div>
+  <button class="nav on" data-v="central"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Central</button>
+  <button class="nav" data-v="fila"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="18" rx="2"/><path d="M11 9l3 2-3 2z" fill="currentColor"/></svg>Fila<span class="ct" id="c-fila">0</span></button>
+  <button class="nav" data-v="postados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg>Postados<span class="ct" id="c-post">0</span></button>
+  <button class="nav" data-v="assuntos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Assuntos<span class="ct" id="c-tem">0</span></button>
+  <button class="nav" data-v="atividade"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Atividade<span class="ct" id="c-err">0</span></button>
+  <div class="switches">
+    <label>Postar sozinho <button class="sw" id="sw-post" aria-label="Postar sozinho"></button></label>
+    <label>Produzir cortes <button class="sw" id="sw-prod" aria-label="Produzir cortes"></button></label>
+  </div>
+</aside>
+
+<main>
+  <div class="top">
+    <h1 id="titulo">Central</h1>
+    <span class="state" id="st"><i></i><span>Carregando…</span></span>
+    <div class="sp"></div>
+    <small id="upd"></small>
+    <button class="btn ghost" onclick="tudo()">Atualizar</button>
+  </div>
+
+  <!-- ================= CENTRAL ================= -->
+  <section class="view on" id="v-central">
+    <div class="stage">
+      <div class="phone" id="nx-phone"><div class="none">Nenhum corte na fila</div></div>
+      <div class="next">
+        <span class="when" id="nx-when">Próximo post</span>
+        <div class="count" id="nx-count">--:--</div>
+        <h3 id="nx-title">—</h3>
+        <div class="meta" id="nx-meta"></div>
+        <p class="legenda" id="nx-leg"></p>
+        <div class="acts" id="nx-acts"></div>
+        <div class="day">
+          <div class="lab"><span>Hoje</span><span id="day-sum"></span></div>
+          <div class="track" id="track"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="stack">
+        <div class="panel"><h2>Saúde do sistema</h2><div class="checks" id="checks"></div></div>
+        <div class="nums" id="nums"></div>
+      </div>
+      <div class="stack">
+        <div class="panel cut">
+          <h2>Cortar um vídeo</h2>
+          <form onsubmit="cortar(event)">
+            <input type="text" id="ct-url" placeholder="Link do YouTube ou o que buscar (ex.: MrBeast GTA 6 steal)">
+            <div class="row">
+              <label>Início (s) <input type="text" id="ct-ini" inputmode="decimal" placeholder="auto"></label>
+              <label>Fim (s) <input type="text" id="ct-fim" inputmode="decimal" placeholder="auto"></label>
+              <div style="flex:1"></div>
+              <button class="btn hot" type="submit">Pedir corte</button>
+            </div>
+          </form>
+          <p class="faint" style="font-size:12px;margin-top:8px">O agente pega o pedido no próximo ciclo (até 1 min), corta e coloca na frente da fila.</p>
+          <div class="peds" id="peds"></div>
+        </div>
+        <div class="panel"><h2>Agora há pouco</h2><div class="feed" id="feed"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= FILA ================= -->
+  <section class="view" id="v-fila">
+    <div class="bar">
+      <span class="muted" id="fila-info"></span><div class="sp"></div>
+      <button class="btn" id="btn-aprov" onclick="acao({acao:'aprovar_todos'},'Todos aprovados')">Aprovar todos</button>
+    </div>
+    <div class="clips" id="clips"></div>
+  </section>
+
+  <!-- ================= POSTADOS ================= -->
+  <section class="view" id="v-postados">
+    <div class="panel"><table><thead><tr><th>Título</th><th>Assunto</th><th>Quando</th><th class="r">Views</th><th class="r">Curtidas</th><th></th></tr></thead><tbody id="tb-post"></tbody></table></div>
+  </section>
+
+  <!-- ================= ASSUNTOS ================= -->
+  <section class="view" id="v-assuntos">
+    <div class="bar">
+      <div class="seg" id="seg-tem">
+        <button class="on" data-f="foco">No foco</button><button data-f="ativos">Ativos</button><button data-f="todos">Todos</button>
+      </div>
+      <div class="sp"></div>
+      <form class="addt" onsubmit="addTema(event)"><input id="nt" placeholder="Novo assunto (ex.: GTA 6 bug do carro)"><button class="btn hot">Adicionar</button></form>
+    </div>
+    <div class="panel"><table><thead><tr><th>Assunto</th><th>Situação</th><th class="r">Cortes</th><th class="r">Medidos</th><th>Média de views</th><th></th></tr></thead><tbody id="tb-tem"></tbody></table></div>
+  </section>
+
+  <!-- ================= ATIVIDADE ================= -->
+  <section class="view" id="v-atividade">
+    <div class="bar">
+      <div class="seg" id="seg-log">
+        <button class="on" data-f="imp">Importante</button><button data-f="erro">Só erros</button><button data-f="tudo">Tudo</button>
+      </div>
+    </div>
+    <div class="panel logv"><div class="feed" id="logfeed"></div></div>
+  </section>
+</main>
+</div>
+
+<div class="mod-bg" id="mod"><div class="modal">
+  <h2>Editar legenda do post</h2>
+  <textarea id="mod-txt"></textarea>
+  <div class="acts"><button class="btn ghost" onclick="fecharMod()">Cancelar</button><button class="btn hot" onclick="salvarLeg()">Salvar legenda</button></div>
+</div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const K = new URLSearchParams(location.search).get('k');
+const api = p => p + (K ? (p.includes('?') ? '&' : '?') + 'k=' + K : '');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmt = n => n == null ? '—' : Number(n).toLocaleString('pt-BR', {maximumFractionDigits: 0});
+const ICON = {
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  pen: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
+  x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  play: '<svg width="18" height="18" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>'
+};
+let E = {}, FILA = [], TEMAS = [], filtroTem = 'foco', filtroLog = 'imp', editId = null;
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2400)}
+async function get(p){const r=await fetch(api(p));return r.json()}
+async function acao(d,msg){
+  const r=await fetch(api('/api/acao'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(r=>r.json()).catch(()=>({ok:false,erro:'Sem conexão com o painel'}));
+  toast(r.ok?(msg||'Feito'):(r.erro||'Não deu certo'));tudo();return r;
+}
+
+/* navegação */
+const NOMES={central:'Central',fila:'Fila de cortes',postados:'Postados',assuntos:'Assuntos',atividade:'Atividade'};
+document.querySelectorAll('.nav').forEach(b=>b.onclick=()=>ir(b.dataset.v));
+function ir(v){
+  document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
+  document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
+  $('titulo').textContent=NOMES[v];history.replaceState(null,'','#'+v);
+}
+if(location.hash&&NOMES[location.hash.slice(1)])ir(location.hash.slice(1));
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(NOMES[v])ir(v)});
+
+/* ---------- estado geral ---------- */
+async function carregaEstado(){
+  E=await get('/api/estado');
+  const st=$('st');st.className='state '+(E.status==='ativo'?'ok':'bad');
+  st.querySelector('span').textContent=E.status==='ativo'?'Agente rodando':'Agente parado';
+  st.title=E.ultima_acao||'';
+  if(E.usuario)$('usr').textContent='@'+E.usuario;
+  $('sw-post').classList.toggle('on',!E.pausar_postagem);
+  $('sw-prod').classList.toggle('on',!E.pausar_producao);
+  $('c-fila').textContent=E.kpi.fila;$('c-fila').classList.toggle('hot',E.kpi.revisao>0);
+  $('c-post').textContent=E.kpi.postados;$('c-tem').textContent=E.kpi.temas_ativos;
+  const k=E.kpi,ppd=E.max_dia||3;
+  $('nums').innerHTML=[
+    [fmt(k.views),'views somadas'],[fmt(k.media),'média por post'],
+    [k.hoje+'/'+ppd,'posts hoje'],[(k.fila/ppd).toFixed(1).replace('.',','),'dias de estoque']
+  ].map(([a,b])=>`<div class="num"><b>${a}</b><span>${b}</span></div>`).join('');
+  $('upd').textContent='atualizado '+new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+}
+$('sw-post').onclick=()=>acao({acao:'pausar_postagem',valor:!E.pausar_postagem},E.pausar_postagem?'Postagem ligada':'Postagem pausada');
+$('sw-prod').onclick=()=>acao({acao:'pausar_producao',valor:!E.pausar_producao},E.pausar_producao?'Produção ligada':'Produção pausada');
+
+/* ---------- próximo post + linha do dia ---------- */
+let NX=null;
+async function carregaProximo(){
+  const [n,h]=await Promise.all([get('/api/proximo'),get('/api/hoje')]);
+  const ph=$('nx-phone');
+  if(!NX||!n||NX.id!==n.id){
+    ph.innerHTML=n?`<video src="${api('/video?id='+n.id)}" muted loop playsinline preload="metadata" onmouseenter="this.play()" onmouseleave="this.pause()" onclick="this.muted=!this.muted;this.play()"></video>`
+                  :`<div class="none">Nenhum corte pronto.<br>O agente está produzindo.</div>`;
+  }
+  NX=n;
+  $('nx-title').textContent=n?n.titulo:'Fila vazia';
+  $('nx-leg').textContent=n?(n.legenda||'').split('\n')[0]:'';
+  $('nx-meta').innerHTML=n?`<span class="chip">${esc(n.tema)}</span><span class="chip plain">nota ${n.nota>=99?'prioridade':Number(n.nota).toFixed(1)}</span><span class="chip plain">${Math.round(n.fim-n.inicio)} s</span>`:'';
+  $('nx-acts').innerHTML=n?`<button class="btn hot" onclick="acao({acao:'postar_agora',id:${n.id}},'Vai ser postado no próximo ciclo')">Postar agora</button>
+     <button class="btn" onclick="editar(${n.id})">Editar legenda</button>
+     <button class="btn ghost" onclick="descartar(${n.id})">Descartar</button>`:`<button class="btn" onclick="ir('fila')">Ver fila</button>`;
+  desenhaDia(h);
+}
+function tick(){
+  const c=$('nx-count'),w=$('nx-when');
+  if(!E.proximo_post){c.textContent='Pausado';c.classList.add('small');w.textContent=E.proximo_motivo||'Postagem pausada';return}
+  const s=Math.round(E.proximo_post-Date.now()/1000);
+  const d=new Date(E.proximo_post*1000);
+  const dia=d.toDateString()===new Date().toDateString()?'hoje':'amanhã';
+  w.textContent=(E.proximo_motivo?E.proximo_motivo+' · ':'')+`próximo post ${dia} às ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}`;
+  if(s<=0){c.textContent='Agora';c.classList.add('small');return}
+  c.classList.remove('small');
+  const hh=Math.floor(s/3600),mm=Math.floor(s%3600/60),ss=s%60;
+  c.textContent=(hh?hh+'h ':'')+String(mm).padStart(2,'0')+'m '+String(ss).padStart(2,'0')+'s';
+}
+function desenhaDia(h){
+  const ini=h.inicio,fim=h.fim,span=(fim-ini)*3600;
+  const base=new Date();base.setHours(ini,0,0,0);
+  const pos=ts=>Math.min(100,Math.max(0,(ts-base/1000)/span*100));
+  const agora=pos(Date.now()/1000);
+  let html=`<div class="past" style="width:${agora}%"></div><div class="nowline" style="left:${agora}%" title="agora"></div>`;
+  h.posts.forEach((p,i)=>html+=`<div class="mark done" style="left:${pos(p.postado)}%" title="${esc(p.titulo)}">${i+1}</div>`);
+  if(E.proximo_post&&new Date(E.proximo_post*1000).toDateString()===new Date().toDateString()&&h.posts.length<h.max)
+    html+=`<div class="mark plan" style="left:${pos(E.proximo_post)}%" title="próximo">${h.posts.length+1}</div>`;
+  for(let x=ini;x<=fim;x+=3)html+=`<span class="hrs" style="left:${(x-ini)/(fim-ini)*100}%">${x}h</span>`;
+  $('track').innerHTML=html;
+  $('day-sum').textContent=`${h.posts.length} de ${h.max} posts · janela ${ini}h às ${fim}h`;
+}
+
+/* ---------- saúde ---------- */
+async function carregaSaude(){
+  const s=await get('/api/saude');
+  $('checks').innerHTML=s.map(c=>`<div class="chk"><i class="${c.nivel}"></i><b>${esc(c.nome)}</b><div>${esc(c.texto)}${c.dica?`<div class="d">${esc(c.dica)}</div>`:''}</div></div>`).join('');
+}
+
+/* ---------- pedidos de corte ---------- */
+async function cortar(ev){
+  ev.preventDefault();
+  const url=$('ct-url').value.trim();if(!url){toast('Cole um link ou escreva o que buscar');return}
+  const r=await acao({acao:'cortar_link',url,inicio:$('ct-ini').value,fim:$('ct-fim').value},'Pedido enviado ao agente');
+  if(r.ok){$('ct-url').value='';$('ct-ini').value='';$('ct-fim').value=''}
+}
+async function carregaPedidos(){
+  const p=await get('/api/pedidos');
+  const cls={aguardando:'plain',processando:'warn',pronto:'ok',erro:'bad'};
+  $('peds').innerHTML=p.slice(0,5).map(x=>`<div class="ped"><span class="chip ${cls[x.status]||'plain'}">${esc(x.status)}</span><span class="u" title="${esc(x.msg||x.url)}">${esc(x.msg&&x.status!=='aguardando'?x.msg:x.url)}</span></div>`).join('');
+}
+
+/* ---------- eventos ---------- */
+/* junta mensagens repetidas em sequência (ex.: várias "Nenhuma fonte boa para ...") */
+function agrupar(ev){
+  const chave=m=>m.replace(/'[^']*'|"[^"]*"|\d+/g,'*');
+  const out=[];
+  for(const e of ev){
+    const u=out[out.length-1];
+    if(u&&u.tipo===e.tipo&&chave(u.msg0)===chave(e.msg)){u.n++;u.t=e.t;const m=e.msg.match(/'([^']*)'/);if(m&&!u.itens.includes(m[1]))u.itens.push(m[1]);continue}
+    const m=e.msg.match(/'([^']*)'/);
+    out.push({...e,msg0:e.msg,n:1,itens:m?[m[1]]:[]});
+  }
+  return out.map(e=>e.n>1?{...e,msg:e.itens.length>1?e.msg0.replace(/'[^']*'/,e.itens.length+' assuntos ('+e.itens.slice(0,3).join(', ')+(e.itens.length>3?'…':'')+')')+'  ×'+e.n:e.msg0+'  ×'+e.n}:e);
+}
+function linhaEv(e,comMod){return `<div class="ev"><span class="t">${esc(comMod?e.t:e.t.split(' ')[1])}</span><span class="k ${e.tipo}"></span>${comMod?`<span class="mod">${esc(e.mod)}</span>`:''}<span class="m">${esc(e.msg)}</span></div>`}
+async function carregaFeed(){
+  const ev=await get('/api/eventos?imp=1');
+  $('feed').innerHTML=agrupar(ev).slice(-9).reverse().map(e=>linhaEv(e,false)).join('')||'<div class="empty">Sem atividade ainda</div>';
+  const erros=ev.filter(e=>e.tipo==='erro'&&e.t.startsWith(new Date().toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}))).length;
+  $('c-err').textContent=erros;$('c-err').classList.toggle('hot',erros>0);
+}
+async function carregaLog(){
+  const ev=await get('/api/eventos?imp='+(filtroLog==='tudo'?0:1));
+  const l=agrupar(filtroLog==='erro'?ev.filter(e=>e.tipo==='erro'):ev);
+  $('logfeed').innerHTML=l.slice().reverse().map(e=>linhaEv(e,true)).join('')||'<div class="empty">Nada aqui</div>';
+}
+document.querySelectorAll('#seg-log button').forEach(b=>b.onclick=()=>{filtroLog=b.dataset.f;document.querySelectorAll('#seg-log button').forEach(x=>x.classList.toggle('on',x===b));carregaLog()});
+
+/* ---------- fila ---------- */
+async function carregaFila(){
+  const nova=await get('/api/fila');
+  const assin=JSON.stringify(nova);
+  if(assin===carregaFila._ult)return;  // não recria os vídeos se nada mudou
+  carregaFila._ult=assin;FILA=nova;
+  const rev=FILA.filter(c=>c.status==='revisao').length;
+  $('btn-aprov').style.display=rev?'':'none';
+  $('fila-info').textContent=FILA.length?`${FILA.length} corte(s) prontos${rev?` · ${rev} esperando sua aprovação`:''}. O primeiro é o próximo a sair.`:'';
+  $('clips').innerHTML=FILA.length?FILA.map((c,i)=>`
+    <div class="clip ${i===0&&c.status==='fila'?'first':''} ${c.status==='revisao'?'rev':''}">
+      <div class="vid" data-id="${c.id}" onclick="tocar(this)">
+        <video src="${api('/video?id='+c.id)}" preload="metadata" playsinline loop></video>
+        <div class="ov"><span>${ICON.play}</span></div>
+        <span class="tagpos ${i===0?'n1':''}">${c.status==='revisao'?'aprovar':i===0?'próximo':'#'+(i+1)}</span>
+        <span class="tagdur">${Math.round(c.fim-c.inicio)}s</span>
+      </div>
+      <div class="bd">
+        <h4>${esc(c.titulo)}</h4>
+        <span class="chip" style="align-self:flex-start">${esc(c.tema)}</span>
+        <span class="nota">${c.nota>=99?'Prioridade máxima':'Nota da IA '+Number(c.nota).toFixed(1)}${c.erro?' · <span style="color:var(--bad)">falhou ao postar</span>':''}</span>
+        <div class="acts"><div class="main">
+          ${c.status==='revisao'?`<button class="btn" onclick="acao({acao:'aprovar',id:${c.id}},'Aprovado')">Aprovar</button>`:''}
+          <button class="btn hot" onclick="acao({acao:'postar_agora',id:${c.id}},'Vai ser postado no próximo ciclo')">Postar agora</button></div>
+          <div class="icons"><button class="ib" title="Mandar para o topo da fila" onclick="acao({acao:'priorizar',id:${c.id}},'Foi para o topo')">${ICON.up}</button>
+          <button class="ib" title="Editar legenda" onclick="editar(${c.id})">${ICON.pen}</button>
+          <button class="ib" title="Descartar" onclick="descartar(${c.id})">${ICON.x}</button></div>
+        </div>
+      </div>
+    </div>`).join(''):'<div class="empty panel">A fila está vazia. O agente produz cortes sozinho; para algo específico, use "Cortar um vídeo" na Central.</div>';
+}
+function tocar(el){
+  const v=el.querySelector('video');
+  document.querySelectorAll('.vid video').forEach(o=>{if(o!==v){o.pause();o.parentElement.classList.remove('playing')}});
+  if(v.paused){v.play();el.classList.add('playing')}else{v.pause();el.classList.remove('playing')}
+}
+function descartar(id){if(confirm('Descartar este corte? O vídeo é apagado do PC.'))acao({acao:'descartar',id},'Corte descartado')}
+function editar(id){const c=FILA.find(x=>x.id===id)||(NX&&NX.id===id?NX:null);editId=id;$('mod-txt').value=c?c.legenda||'':'';$('mod').classList.add('on');$('mod-txt').focus()}
+function fecharMod(){$('mod').classList.remove('on')}
+function salvarLeg(){acao({acao:'legenda',id:editId,texto:$('mod-txt').value},'Legenda salva');fecharMod()}
+$('mod').onclick=e=>{if(e.target.id==='mod')fecharMod()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')fecharMod()});
+
+/* ---------- postados ---------- */
+function quando(ts){if(!ts)return'—';const d=new Date(ts*1000);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+async function carregaPost(){
+  const p=await get('/api/postados');
+  const mx=Math.max(1,...p.map(x=>x.views||0));
+  const u=E.usuario||'mbtake99';
+  $('tb-post').innerHTML=p.length?p.map(x=>`<tr>
+    <td><b>${esc(x.titulo)}</b></td><td><span class="chip">${esc(x.tema)}</span></td><td class="muted">${quando(x.postado)}</td>
+    <td class="r">${x.views==null?'<span class="faint">ainda não medido</span>':`<span class="bars" style="width:${Math.max(4,x.views/mx*80)}px"></span>${fmt(x.views)}`}</td>
+    <td class="r">${fmt(x.likes)}</td>
+    <td class="r">${x.tiktok_id?`<a class="btn ghost" style="text-decoration:none;font-size:12px" target="_blank" href="https://www.tiktok.com/@${esc(u)}/video/${esc(x.tiktok_id)}">Abrir no TikTok</a>`:''}</td></tr>`).join('')
+    :'<tr><td colspan="6" class="empty">Nada postado ainda</td></tr>';
+}
+
+/* ---------- assuntos ---------- */
+function situacao(t){
+  if(t.pausado_ate)return`<span class="chip warn" title="Falhou 3 vezes seguidas">pausado até ${new Date(t.pausado_ate*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</span>`;
+  if(!t.ativo)return`<span class="chip plain" title="${esc(t.motivo_inativo||'')}">desligado${t.motivo_inativo?' · '+esc(t.motivo_inativo).slice(0,34):''}</span>`;
+  if(!t.no_foco)return'<span class="chip plain">fora do foco</span>';
+  if(t.medidos<3)return'<span class="chip">em teste</span>';
+  return'<span class="chip ok">funcionando</span>';
+}
+async function carregaTemas(){TEMAS=await get('/api/temas');desenhaTemas()}
+function desenhaTemas(){
+  let l=TEMAS;
+  if(filtroTem==='foco')l=l.filter(t=>t.no_foco&&t.ativo);
+  else if(filtroTem==='ativos')l=l.filter(t=>t.ativo);
+  const mx=Math.max(1,...l.map(t=>t.media||0));
+  $('tb-tem').innerHTML=l.length?l.map(t=>`<tr>
+    <td><b>${esc(t.nome)}</b><div class="faint" style="font-size:12px">${esc(t.tipo||'')}${t.pai?' · veio de '+esc(t.pai):''}</div></td>
+    <td>${situacao(t)}</td><td class="r">${t.cortes}</td><td class="r">${t.medidos}</td>
+    <td>${t.media==null?'<span class="faint">sem dados</span>':`<span class="bars" style="width:${Math.max(4,t.media/mx*120)}px"></span>${fmt(t.media)}`}</td>
+    <td class="r">${t.pausado_ate||!t.ativo?`<button class="btn" onclick="acao({acao:'tema_reativar',id:${t.id}},'Assunto reativado')">Reativar</button>`
+      :`<button class="btn ghost" onclick="acao({acao:'tema_toggle',id:${t.id},valor:false},'Assunto desligado')">Desligar</button>`}</td></tr>`).join('')
+    :'<tr><td colspan="6" class="empty">Nenhum assunto neste filtro</td></tr>';
+}
+document.querySelectorAll('#seg-tem button').forEach(b=>b.onclick=()=>{filtroTem=b.dataset.f;document.querySelectorAll('#seg-tem button').forEach(x=>x.classList.toggle('on',x===b));desenhaTemas()});
+function addTema(ev){ev.preventDefault();const n=$('nt').value.trim();if(n){acao({acao:'tema_add',nome:n},'Assunto adicionado');$('nt').value=''}}
+
+/* ---------- ciclo ---------- */
+async function tudo(){
+  try{
+    await carregaEstado();
+    await Promise.all([carregaProximo(),carregaSaude(),carregaPedidos(),carregaFeed(),carregaFila(),carregaPost(),carregaTemas(),carregaLog()]);
+  }catch(e){const st=$('st');st.className='state bad';st.querySelector('span').textContent='Painel sem conexão'}
+}
+tudo();setInterval(tudo,20000);setInterval(tick,1000);
+</script>
+</body>
+</html>
