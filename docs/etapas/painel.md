@@ -30,7 +30,7 @@ Quer uma tela nova? Leitura → método em `Dados` + linha em `ROTAS`. Comando �
 
 ## Ações (`POST /api/acao`)
 `producao`, `postagem` (`ligado`), `postar_agora` (`id` opcional), `reiniciar`, `aprovar`, `aprovar_todos`, `priorizar`,
-`descartar` (move o vídeo para `descartados\`), `editar` (`titulo`, `legenda`), `cortar_link`, `tema_ativo`, `tema_add`,
+`descartar` (move o vídeo para `descartados\`), `foi_postado`, `voltar_fila` (ver ADR-006), `editar` (`titulo`, `legenda`), `cortar_link`, `tema_ativo`, `tema_add`,
 `temas_fora_do_foco`, `config` (`mudancas: {"tiktok.max_posts_por_dia": 4, ...}`).
 
 ## Como o agente recebe os comandos

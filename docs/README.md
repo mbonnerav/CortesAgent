@@ -64,6 +64,7 @@ Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
 - [ADR-003](decisoes/ADR-003-servico-de-ia-com-niveis.md) — serviço de IA com níveis e cota guardada
 - [ADR-004](decisoes/ADR-004-painel-reescrito.md) — painel reescrito: separar o que lê do que muda
 - [ADR-005](decisoes/ADR-005-nichos.md) — nichos (GTA 6 + Mistérios reais) e meta por curtidas
+- [ADR-006](decisoes/ADR-006-postagem-e-painel-seguros.md) — postagem sem confirmação e painel protegido
 
 ## Etapas e serviços
 
@@ -72,4 +73,4 @@ Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
 
 ## Testes
 
-Rodam com `venv\Scripts\python.exe -m pytest testes` (pytest entra no venv na fase 6).
+Rodam com `venv\Scripts\python.exe -m pytest testes` (pytest já está instalado no venv).

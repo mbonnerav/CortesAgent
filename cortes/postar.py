@@ -4,6 +4,24 @@ from pathlib import Path
 
 log = logging.getLogger("postar")
 
+CODIGO_INCERTO = 3          # código de saída do processo de upload quando não há confirmação
+MARCA_CLIQUE = "Clicou em Publicar"
+_estado = {"clicou": False, "confirmou": False}
+
+
+class PostagemIncerta(RuntimeError):
+    """O botão Publicar foi clicado, mas não dá para saber se o vídeo foi ao ar."""
+
+
+def veredito(clicou, confirmou, falhas):
+    """Decide o resultado do upload: retorna (postou), PostagemIncerta ou RuntimeError (não postou)."""
+    if confirmou:
+        return
+    if clicou:
+        raise PostagemIncerta("sem confirmação do TikTok depois do clique em Publicar")
+    if falhas:
+        raise RuntimeError("upload falhou (veja o log acima)")
+
 
 def pode_postar(db, cfg):
     tk = cfg["tiktok"]
@@ -75,8 +93,9 @@ def _post_video_robusto(page):
         raise RuntimeError("botão Publicar não ficou disponível")
     limpar_overlays(page)
     btn.scroll_into_view_if_needed()
+    _estado["clicou"] = True  # antes do clique: se o clique der erro no meio, o vídeo pode ter ido
     btn.click()
-    log.info("Clicou em Publicar")
+    log.info(MARCA_CLIQUE)
     for txt in ("Publicar agora", "Post now"):
         try:
             b = page.locator(f"xpath=//button[normalize-space()='{txt}' or .//*[normalize-space()='{txt}']]")
@@ -88,14 +107,16 @@ def _post_video_robusto(page):
     for _ in range(45):
         try:
             if "/content" in page.url or "/manage" in page.url:
+                _estado["confirmou"] = True
                 return
             if page.locator("xpath=//*[contains(.,'foi publicado') or contains(.,'been uploaded') or "
                             "contains(.,'Video published') or contains(.,'Vídeo publicado')]").count():
+                _estado["confirmou"] = True
                 return
         except Exception:
             pass
         time.sleep(2)
-    log.warning("Não vi a confirmação, mas o clique em Publicar foi feito — considerando postado.")
+    log.warning("Não vi a confirmação depois do clique em Publicar.")
 
 
 def _postar_direto(cfg, arquivo, descricao):
@@ -116,8 +137,7 @@ def _postar_direto(cfg, arquivo, descricao):
         auth = {"sessionid": tk["sessionid"]}
     falhas = U.upload_video(str(arquivo), description=descricao[:2000],
                             browser=tk.get("navegador", "chrome"), headless=False, **auth)
-    if falhas:
-        raise RuntimeError("upload falhou (veja o log acima)")
+    veredito(_estado["clicou"], _estado["confirmou"], falhas)
 
 
 # ------------------------------------------------------------ hashtags
@@ -160,6 +180,12 @@ def postar(cfg, arquivo, descricao):
     try:
         r = subprocess.run([sys.executable, "-m", "cortes.postar", payload], cwd=str(base),
                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=1200)
+    except subprocess.TimeoutExpired as e:
+        saida = "".join(x.decode("utf-8", "replace") if isinstance(x, bytes) else (x or "")
+                        for x in (e.stdout, e.stderr))
+        if MARCA_CLIQUE in saida:
+            raise PostagemIncerta("o upload travou depois do clique em Publicar") from e
+        raise RuntimeError("upload passou de 20 min sem chegar a publicar") from e
     finally:
         try:
             Path(payload).unlink()
@@ -168,6 +194,8 @@ def postar(cfg, arquivo, descricao):
     for ln in (r.stdout + r.stderr).splitlines()[-25:]:
         if ln.strip():
             log.info("[upload] %s", ln.strip())
+    if r.returncode == CODIGO_INCERTO:
+        raise PostagemIncerta("sem confirmação do TikTok depois do clique em Publicar")
     if r.returncode != 0:
         raise RuntimeError(f"upload falhou (código {r.returncode}) — veja as linhas [upload] acima")
 
@@ -179,4 +207,5 @@ if __name__ == "__main__":
         _postar_direto(dados["cfg"], dados["arquivo"], dados["descricao"])
     except Exception as e:
         print(f"ERRO: {e}", file=sys.stderr)
-        sys.exit(1)
+        incerto = isinstance(e, PostagemIncerta) or (_estado["clicou"] and not _estado["confirmou"])
+        sys.exit(CODIGO_INCERTO if incerto else 1)

@@ -368,20 +368,22 @@ function irPara(a){document.querySelector(`#abas [data-aba="${a}"]`).click()}
 /* ---------- fila ---------- */
 async function fila(){
   const f=await get('/api/fila'),rev=f.filter(c=>c.status==='revisao').length;
-  $('fila-resumo').textContent=f.length?`${f.length} corte(s) prontos${rev?`, ${rev} esperando sua aprovação`:''}. O de cima posta primeiro.`:'';
+  $('fila-resumo').textContent=f.length?`${f.filter(c=>['fila','revisao'].includes(c.status)).length} corte(s) prontos${rev?`, ${rev} esperando sua aprovação`:''}. O de cima posta primeiro.`:'';
   $('bt-aprovar-todos').hidden=!rev;
   $('fila').innerHTML=f.length?f.map(c=>`<article class="corte ${c.status}" data-id="${c.id}">
     <video src="${api('/video?id='+c.id)}" preload="none" controls playsinline></video>
     <div class="corpo">
-      <div class="meta"><span class="etq nota">nota ${c.nota>=99?'prioridade':Number(c.nota).toFixed(1)}</span>${c.status==='revisao'?'<span class="etq alerta">esperando aprovação</span>':''}${c.parte?`<span class="etq">parte ${c.parte}</span>`:''}<span class="etq">${esc(c.tema)}</span>${c.ia&&c.ia.escolha?`<span class="etq" title="IA que escolheu">${esc(c.ia.escolha)}</span>`:''}</div>
+      <div class="meta"><span class="etq nota">nota ${c.nota>=99?'prioridade':Number(c.nota).toFixed(1)}</span>${c.status==='revisao'?'<span class="etq alerta">esperando aprovação</span>':''}${c.status==='verificar'?'<span class="etq alerta">conferir no TikTok</span>':''}${c.status==='falhou'?'<span class="etq alerta">falhou ao postar</span>':''}${c.parte?`<span class="etq">parte ${c.parte}</span>`:''}<span class="etq">${esc(c.tema)}</span>${c.ia&&c.ia.escolha?`<span class="etq" title="IA que escolheu">${esc(c.ia.escolha)}</span>`:''}</div>
       <input type="text" class="titulo" value="${esc(c.titulo)}" aria-label="Título">
       <textarea aria-label="Legenda do post">${esc(c.legenda)}</textarea>
       ${c.erro?`<p class="peq" style="color:var(--erro);margin:0">${esc(c.erro)}</p>`:''}
       <div class="linha-acoes">
         ${c.status==='revisao'?`<button class="btn forte" data-a="aprovar">Aprovar</button>`:''}
+        ${c.status==='verificar'?`<button class="btn forte" data-a="foi_postado">Está no TikTok</button><button class="btn" data-a="voltar_fila" data-confirma="Conferiu que NÃO está no TikTok?">Não foi, voltar pra fila</button>`:''}
+        ${c.status==='falhou'?`<button class="btn forte" data-a="voltar_fila">Tentar de novo</button>`:''}
         <button class="btn" data-a="salvar">Salvar texto</button>
-        <button class="btn" data-a="priorizar">Primeiro da fila</button>
-        <button class="btn" data-a="postar">Postar agora</button>
+        ${['fila','revisao'].includes(c.status)?`<button class="btn" data-a="priorizar">Primeiro da fila</button>
+        <button class="btn" data-a="postar">Postar agora</button>`:''}
         ${c.serie&&(c.parte||1)===1?`<button class="btn" data-a="gerar_partes" title="Faz a Parte 2 e a 3 agora, sem esperar as curtidas">Fazer partes 2 e 3</button>`:''}
         <button class="btn perigo" data-a="descartar" data-confirma="Descartar mesmo?">Descartar</button>
       </div></div></article>`).join(''):'<p class="vazio">Fila vazia. Com a produção ligada, o agente faz cortes novos sozinho.</p>';

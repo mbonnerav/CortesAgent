@@ -121,8 +121,8 @@ class Dados:
     # ------------------------------------------------------------ fila
     def fila(self):
         rows = self.q("""SELECT id, tema, titulo, legenda, nota, inicio, fim, criado, erro, status, serie, parte,
-                                ia_modelos, revisao FROM cortes WHERE status IN ('fila','revisao')
-                         ORDER BY status='revisao' DESC, nota DESC, criado""")
+                                ia_modelos, revisao FROM cortes WHERE status IN ('fila','revisao','verificar','falhou')
+                         ORDER BY status IN ('verificar','falhou') DESC, status='revisao' DESC, nota DESC, criado""")
         for r in rows:
             r["ia"] = _json(r.pop("ia_modelos"))
             r["duracao"] = round((r["fim"] or 0) - (r["inicio"] or 0))

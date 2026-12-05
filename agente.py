@@ -15,7 +15,7 @@ import yaml
 BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 from cortes.db import DB
-from cortes import config, fontes, temas, render, postar, duracao, serie
+from cortes import config, fontes, temas, render, postar, publicacao, duracao, serie
 from cortes.ia import IA
 from cortes.legenda import montar_descricao
 from cortes.servicos.llm import IAEsgotada
@@ -116,6 +116,13 @@ def medir_views(db, cfg, ia):
         if x["id"] in usados and x["views"] is not None:
             db.x("UPDATE cortes SET views=?, likes=?, medido=? WHERE tiktok_id=?",
                  x["views"], x["likes"], time.time(), x["id"])
+    # post sem confirmação que apareceu no perfil: confirma sozinho
+    for c in db.q("SELECT * FROM cortes WHERE status='verificar'"):
+        alvo = fontes.normalizar(c["legenda"])[:40]
+        v = next((x for x in vids if x["id"] not in usados and alvo and alvo in fontes.normalizar(x["desc"])), None)
+        if v:
+            usados.add(v["id"])
+            db.x("UPDATE cortes SET tiktok_id=?, status='confirmado' WHERE id=?", v["id"], c["id"])
     temas.revisar_temas(db, cfg, ia)
     relatorio(db)
 
@@ -423,7 +430,7 @@ def postar_proximo(db, cfg):
         fila = db.q("SELECT * FROM cortes WHERE id=? AND status IN ('fila','revisao')", agora_id)
         if fila:
             return _postar(db, cfg, fila[0], esperar=False)
-    if db.get("pausar_postagem") or not postar.pode_postar(db, cfg):
+    if db.get("pausar_postagem") or publicacao.em_espera(db) or not postar.pode_postar(db, cfg):
         return
     # alterna temas: pega o melhor corte do tema menos postado recentemente
     fila = db.q("SELECT * FROM cortes WHERE status='fila' ORDER BY nota DESC, criado")
@@ -463,27 +470,51 @@ def _postar(db, cfg, c, esperar=True):
     try:
         log.info("Postando no TikTok: %s (%.0fs)", c["titulo"], dur)
         postar.postar(cfg, arq, c["legenda"])
-        db.x("UPDATE cortes SET status='postado', postado=? WHERE id=?", time.time(), c["id"])
-        # antes de apagar o vídeo do PC: guarda URL da fonte + timestamps (para baixar de novo e fazer a Parte 2)
-        try:
-            r = serie.registrar(cortes_db(), db, c, cfg)
-            log.info("💾 cortes.db: %s %.1f–%.1fs parte %s%s", r["url_fonte"], r["inicio_seg"], r["fim_seg"],
-                     r["parte"], f" (série {r['id_serie']})" if r["id_serie"] else "")
-        except Exception as e:
-            log.warning("Não salvei no cortes.db (%s) — mantendo o arquivo no PC", e)
-            log.info("📤 Postado!")
-            return
-        # já está no TikTok: apaga o arquivo para não ocupar espaço no PC
+    except postar.PostagemIncerta as e:
+        publicacao.registrar_incerto(db, c)
+        log.warning("⚠️ '%s': %s. Marcado para VERIFICAR no painel; não vou repostar sozinho.", c["titulo"], e)
+        return
+    except Exception as e:
+        r = publicacao.registrar_falha(db, c, e)
+        log.error("Falha ao postar: %s", e)
+        if r["status"] == "falhou":
+            log.warning("⚠️ '%s' falhou %d vezes e saiu da fila (dá para tentar de novo no painel).",
+                        c["titulo"], r["tentativas"])
+        return
+    publicacao.zerar_espera(db)
+    db.x("UPDATE cortes SET status='postado', postado=?, erro=NULL WHERE id=?", time.time(), c["id"])
+    finalizar_post(db, cfg, c["id"])
+    log.info("📤 Postado!")
+
+
+def finalizar_post(db, cfg, corte_id):
+    """Vídeo no ar: guarda os dados da série e só então apaga o arquivo do PC."""
+    c = db.q("SELECT * FROM cortes WHERE id=?", corte_id)[0]
+    # antes de apagar o vídeo do PC: guarda URL da fonte + timestamps (para baixar de novo e fazer a Parte 2)
+    try:
+        r = serie.registrar(cortes_db(), db, c, cfg)
+        log.info("💾 cortes.db: %s %.1f–%.1fs parte %s%s", r["url_fonte"], r["inicio_seg"], r["fim_seg"],
+                 r["parte"], f" (série {r['id_serie']})" if r["id_serie"] else "")
+    except Exception as e:
+        log.warning("Não salvei no cortes.db (%s) — mantendo o arquivo no PC", e)
+        return
+    if c["arquivo"]:  # já está no TikTok: apaga o arquivo para não ocupar espaço no PC
+        arq = Path(c["arquivo"])
         for f in (arq, arq.with_suffix(".txt")):
             try:
                 f.unlink()
             except OSError:
                 pass
         db.x("UPDATE cortes SET arquivo=NULL WHERE id=?", c["id"])
-        log.info("📤 Postado!")
-    except Exception as e:
-        log.error("Falha ao postar: %s", e)
-        db.x("UPDATE cortes SET erro=? WHERE id=?", str(e)[:500], c["id"])
+
+
+def finalizar_confirmados(db, cfg):
+    """Posts 'verificar' confirmados (pelo painel ou pelo perfil) viram 'postado'."""
+    for c in db.q("SELECT id, titulo FROM cortes WHERE status='confirmado'"):
+        db.x("UPDATE cortes SET status='postado', erro=NULL WHERE id=?", c["id"])
+        publicacao.zerar_espera(db)
+        finalizar_post(db, cfg, c["id"])
+        log.info("📤 Post confirmado: %s", c["titulo"])
 
 
 def relatorio(db):
@@ -745,6 +776,7 @@ def main():
                     serie.verificar(db, cortes_db(), cfg, ia, PASTAS)
                 except Exception as e:
                     log.warning("Série (Parte 2/3) falhou: %s", e)
+            finalizar_confirmados(db, cfg)
             processar_pedidos(db)
             abrir_leitor_live()
             rodar_avaliacao()

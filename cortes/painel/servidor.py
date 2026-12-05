@@ -13,6 +13,7 @@ from cortes.painel.dados import Dados
 
 PORTA = 8765
 TOKEN = None
+HOSTS_LOCAIS = {"localhost", "127.0.0.1", "::1"}
 ESTATICO = Path(__file__).resolve().parent / "static"
 
 ROTAS = {  # /api/<chave> -> (método de Dados, parâmetros aceitos da URL)
@@ -40,9 +41,16 @@ def criar_handler(base):
             self.end_headers()
             self.wfile.write(b)
 
+        def _mesma_origem(self):
+            """Barra comando vindo de outro site aberto no navegador (CSRF)."""
+            origem = self.headers.get("Origin")
+            if origem and urlparse(origem).netloc != self.headers.get("Host"):
+                return False
+            return (self.headers.get("Content-Type") or "").split(";")[0].strip() == "application/json"
+
         def _autorizado(self, u):
-            if not TOKEN:
-                return True
+            if not TOKEN:  # sem chave, só vale o endereço do próprio PC (barra DNS rebinding)
+                return urlparse("//" + (self.headers.get("Host") or "")).hostname in HOSTS_LOCAIS
             k = parse_qs(u.query).get("k", [""])[0]
             return k == TOKEN or f"k={TOKEN}" in (self.headers.get("Cookie") or "")
 
@@ -58,7 +66,7 @@ def criar_handler(base):
         def do_GET(self):
             u = urlparse(self.path)
             if not self._autorizado(u):
-                return self._bytes("Acesso negado".encode(), "text/plain; charset=utf-8")
+                return self.send_error(403, "Acesso negado")
             try:
                 if u.path == "/":
                     extra = {"Set-Cookie": f"k={TOKEN}; Max-Age=31536000; Path=/; SameSite=Lax"} if TOKEN else {}
@@ -84,9 +92,10 @@ def criar_handler(base):
                 self._json({"erro": str(e)}, 500)
 
         def do_POST(self):
-            if not self._autorizado(urlparse(self.path)):
-                return self._json({"ok": False, "erro": "acesso negado"}, 403)
             n = int(self.headers.get("Content-Length") or 0)
+            if not (self._autorizado(urlparse(self.path)) and self._mesma_origem()):
+                self.rfile.read(min(n, 65536))  # esvazia o pedido antes de recusar
+                return self._json({"ok": False, "erro": "acesso negado"}, 403)
             try:
                 self._json(acoes.executar(json.loads(self.rfile.read(n) or b"{}")))
             except Exception as e:

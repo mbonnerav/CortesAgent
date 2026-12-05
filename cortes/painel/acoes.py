@@ -66,6 +66,7 @@ class Acoes:
         if not i:
             return {"ok": False, "erro": "Fila vazia"}
         self._x("UPDATE cortes SET status='fila' WHERE id=? AND status='revisao'", i)
+        self._set("postagem_espera_ate", 0)
         self._set("postar_agora", i)
         return {"ok": True, "msg": "O agente posta em até 1 minuto"}
 
@@ -82,6 +83,22 @@ class Acoes:
         n = self._x("UPDATE cortes SET status='fila' WHERE status='revisao'")
         return {"ok": True, "msg": f"{n} aprovado(s)"}
 
+    def a_foi_postado(self, d):
+        n = self._x("UPDATE cortes SET status='confirmado' WHERE id=? AND status='verificar'", d.get("id"))
+        if not n:
+            return {"ok": False, "erro": "Esse corte não está esperando verificação"}
+        return {"ok": True, "msg": "Marcado como postado"}
+
+    def a_voltar_fila(self, d):
+        """De 'verificar' (não foi ao ar) ou 'falhou' (tentar de novo)."""
+        n = self._x("UPDATE cortes SET status='fila', postado=NULL, tentativas=0, erro=NULL "
+                    "WHERE id=? AND status IN ('verificar','falhou')", d.get("id"))
+        if not n:
+            return {"ok": False, "erro": "Esse corte não pode voltar para a fila"}
+        self._set("postagem_falhas_seguidas", 0)
+        self._set("postagem_espera_ate", 0)
+        return {"ok": True, "msg": "Voltou para a fila"}
+
     def a_priorizar(self, d):
         self._x("UPDATE cortes SET nota=99 WHERE id=?", d.get("id"))
         return {"ok": True, "msg": "Vai ser o próximo a postar"}
@@ -95,7 +112,7 @@ class Acoes:
             for f in (Path(r[0]["arquivo"]), Path(r[0]["arquivo"]).with_suffix(".txt")):
                 if f.exists():
                     shutil.move(str(f), dest / f.name)
-        self._x("UPDATE cortes SET status='descartado' WHERE id=?", i)
+        self._x("UPDATE cortes SET status='descartado', postado=NULL WHERE id=?", i)
         return {"ok": True, "msg": "Descartado"}
 
     def a_editar(self, d):

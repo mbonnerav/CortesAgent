@@ -26,7 +26,8 @@ class DB:
         self.c = sqlite3.connect(path, check_same_thread=False)
         self.c.row_factory = sqlite3.Row
         self.c.executescript(SCHEMA)
-        for col in ("serie TEXT", "parte INTEGER", "total INTEGER", "revisao TEXT", "dur_fonte REAL", "ia_modelos TEXT"):
+        for col in ("serie TEXT", "parte INTEGER", "total INTEGER", "revisao TEXT", "dur_fonte REAL", "ia_modelos TEXT",
+                    "tentativas INTEGER DEFAULT 0"):
             try:
                 self.c.execute(f"ALTER TABLE cortes ADD COLUMN {col}")
             except sqlite3.OperationalError:

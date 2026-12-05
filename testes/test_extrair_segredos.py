@@ -1,4 +1,3 @@
-import subprocess
 import sys
 from pathlib import Path
 
@@ -7,7 +6,7 @@ import yaml
 RAIZ = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RAIZ))
 from cortes import config  # noqa: E402
-from ferramentas.extrair_segredos import separar  # noqa: E402
+from ferramentas.extrair_segredos import NOMES, separar  # noqa: E402
 
 YAML = """# comentario que deve sobreviver
 groq_api_key: "gsk_principal"
@@ -86,7 +85,10 @@ def test_cria_env_exemplo_sem_valores(tmp_path):
 
 
 def test_config_real_do_projeto(tmp_path):
-    original = subprocess.check_output(["git", "-C", str(RAIZ), "show", "89d7d49:config.yaml"]).decode("utf-8")
+    # o config.yaml de hoje, com valores falsos no lugar das referências (como era antes do ADR-002)
+    original = (RAIZ / "config.yaml").read_text(encoding="utf-8")
+    for nome in NOMES:
+        original = original.replace("${%s}" % nome, "gsk_falsa_" + nome)
     p = _proj(tmp_path, original)
     separar(p)
     assert config.carregar(p) == yaml.safe_load(original)
