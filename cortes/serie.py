@@ -9,6 +9,8 @@ parte2_feita = a PRÓXIMA parte desta já foi gerada (na Parte 2 significa "Part
 import sqlite3, time, re, logging, shutil, datetime as dt
 from pathlib import Path
 from cortes import fontes, render, duracao
+from cortes.legenda import montar_descricao
+from cortes.servicos.llm import IAEsgotada
 
 log = logging.getLogger("serie")
 
@@ -42,6 +44,49 @@ def cfg_serie(cfg):
     s = cfg.get("serie") or {}
     return (s.get("VIEWS_PARTE2", 250), s.get("MAX_PARTES", 3), s.get("JANELA_H", 72), s.get("RECAP_SEC", 2.5),
             s.get("RESTANTE_MIN_SEC", 61))
+
+
+def chamada(cfg, parte_seguinte):
+    """Frase da legenda que promete a próxima parte. A meta é em curtidas: curtida pesa mais no algoritmo
+    e é algo que o público consegue fazer na hora (ver docs/decisoes/ADR-005)."""
+    n = (cfg.get("serie") or {}).get("CURTIDAS_PARTE2", 10)
+    return f"❤️ Bateu {n} curtidas, sai a PARTE {parte_seguinte}!"
+
+
+def cta_video(cfg, parte_seguinte):
+    """Texto que aparece DENTRO do vídeo no fim (mesma meta da legenda)."""
+    n = (cfg.get("serie") or {}).get("CURTIDAS_PARTE2", 10)
+    return f"{n} CURTIDAS = PARTE {parte_seguinte}"
+
+
+def gerar_partes(db, cdb, cfg, ia, pastas, corte_id, ate=3):
+    """Gera AGORA as próximas partes de um corte (sem esperar a meta), uma depois da outra, até a parte 'ate'.
+    Cada parte continua de onde a anterior terminou. Para na primeira que não der (vídeo acabou, curta demais)."""
+    feitas = []
+    while True:
+        c = db.q("SELECT * FROM cortes WHERE id=?", corte_id)
+        if not c:
+            break
+        r = registrar(cdb, db, c[0], cfg)
+        if (r["parte"] or 1) >= ate:
+            break
+        g = gerar_proxima(db, cdb, cfg, ia, r, pastas, "pedido no painel")
+        if not g:
+            break
+        feitas.append(g)
+        corte_id = g["corte_id"]
+    return feitas
+
+
+def motivo_meta(cfg, views, likes):
+    """A próxima parte sai quando bate a meta de curtidas (prometida na legenda) ou a de views."""
+    s = cfg.get("serie") or {}
+    L, V = s.get("CURTIDAS_PARTE2", 10), s.get("VIEWS_PARTE2", 250)
+    if (likes or 0) >= L:
+        return f"{likes} curtidas (meta {L})"
+    if (views or 0) >= V:
+        return f"{views} views (meta {V})"
+    return None
 
 
 def tem_continuacao(cfg, dur_fonte, fim):
@@ -94,10 +139,10 @@ def verificar(db, cdb, cfg, ia, pastas, ler_comentarios=True):
     for r in rows:
         if not tem_continuacao(cfg, r["dur_fonte"], r["fim_seg"]):
             continue
-        motivo = None
-        if (r["views"] or 0) >= V:
-            motivo = f"{r['views']} views (>= {V})"
-        elif ler_comentarios and r["tiktok_id"]:
+        likes = (db.q("SELECT likes FROM cortes WHERE id=?", r["corte_id"]) or [{}])[0].get("likes") \
+            if r["corte_id"] else None
+        motivo = motivo_meta(cfg, r["views"], likes)
+        if not motivo and ler_comentarios and r["tiktok_id"]:
             try:
                 n = pedidos(cfg, r["tiktok_id"], r["parte"] + 1)
                 if n:
@@ -111,6 +156,8 @@ def verificar(db, cdb, cfg, ia, pastas, ler_comentarios=True):
                  r["parte"] + 1, r["fim_seg"])
         try:
             g = gerar_proxima(db, cdb, cfg, ia, r, pastas, motivo)
+        except IAEsgotada:
+            raise  # não conta como tentativa: a parte é gerada quando houver IA forte
         except Exception as e:
             cdb.x("UPDATE cortes SET tentativas=tentativas+1, obs=? WHERE id=?", f"erro: {e}"[:300], r["id"])
             log.warning("Parte %d falhou (tentativa %d/3): %s", r["parte"] + 1, r["tentativas"] + 1, e)
@@ -164,7 +211,7 @@ def gerar_proxima(db, cdb, cfg, ia, r, pastas, motivo):
         corte = {"inicio": inicio - off, "fim": fim - off, "titulo": titulo, "rotulo": f"PARTE {parte}",
                  "texto_topo": k.get("texto_topo") or "O QUE ACONTECEU DEPOIS...",
                  "teaser": (tz[0] - off, tz[1] - off) if tz else None,
-                 "cta": f"PARTE {parte + 1} SE PASSAR DE {V} VIEWS" if mais else None}
+                 "cta": cta_video(cfg, parte + 1) if mais else None}
         pal2 = [dict(w, s=w["s"] - off, e=w["e"] - off) for w in pal]
         nome = f"{dt.datetime.now():%Y%m%d_%H%M}_{(c['fonte'] if c else 'x')}_parte{parte}"
         saida = render.renderizar(cfg["_ffmpeg"], arq, pal2, corte, cfg, pastas["prontos"], nome)
@@ -176,10 +223,9 @@ def gerar_proxima(db, cdb, cfg, ia, r, pastas, motivo):
         anteriores = "Parte 1" if parte == 2 else " e ".join(f"Parte {n}" for n in range(1, parte))
         leg = f"PARTE {parte} — {k.get('legenda', '')}\n👆 {anteriores} no perfil"
         if mais:
-            leg += f"\nParte {parte + 1} se passar de {V} views 👀"
-        desc = f"{leg}\n\n{k.get('hashtags', '')} {cfg['tiktok']['hashtags_fixas']}".strip()
-        if r["canal"]:
-            desc += f"\n📺 Crédito: {r['canal']}"
+            leg += "\n" + chamada(cfg, parte + 1)
+        from cortes.temas import hashtags_do_tema
+        desc = montar_descricao(leg, k.get("hashtags", ""), hashtags_do_tema(cfg, r["tema"] or ""), r["canal"])
         (Path(pastas["prontos"]) / f"{nome}.txt").write_text(desc, encoding="utf-8")
         st = "revisao" if cfg["tiktok"].get("aprovacao_manual", False) else "fila"
         novo_id = db.x("""INSERT INTO cortes(fonte,tema,arquivo,titulo,legenda,inicio,fim,nota,status,criado,serie,parte,

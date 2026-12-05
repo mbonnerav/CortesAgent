@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS cortes(
   criado REAL, postado REAL, tiktok_id TEXT, views INTEGER, likes INTEGER,
   medido REAL, erro TEXT);
 CREATE TABLE IF NOT EXISTS estado(chave TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS ia_cota(
+  vaga TEXT PRIMARY KEY, prov TEXT, modelo TEXT, pausa_ate REAL DEFAULT 0, motivo TEXT,
+  erros_400 INTEGER DEFAULT 0, usos_dia INTEGER DEFAULT 0, tokens_dia INTEGER DEFAULT 0, dia TEXT);
 """
 
 
@@ -23,7 +26,7 @@ class DB:
         self.c = sqlite3.connect(path, check_same_thread=False)
         self.c.row_factory = sqlite3.Row
         self.c.executescript(SCHEMA)
-        for col in ("serie TEXT", "parte INTEGER", "total INTEGER", "revisao TEXT", "dur_fonte REAL"):
+        for col in ("serie TEXT", "parte INTEGER", "total INTEGER", "revisao TEXT", "dur_fonte REAL", "ia_modelos TEXT"):
             try:
                 self.c.execute(f"ALTER TABLE cortes ADD COLUMN {col}")
             except sqlite3.OperationalError:

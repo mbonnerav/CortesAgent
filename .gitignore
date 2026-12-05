@@ -24,3 +24,5 @@ RELATORIO.txt
 # Segredos — ver docs/decisoes/ADR-002
 .env
 cookies*.txt
+# Cookies do login_tiktok.py
+cookies*.json

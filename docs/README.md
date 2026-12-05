@@ -1,10 +1,10 @@
 # Agente de Cortes — Mb Take (@mbtake99)
 
-Agente que roda sozinho no PC: acha vídeos de **GTA 6 (bugs e mistérios)** no YouTube, escolhe os melhores
+Agente que roda sozinho no PC: acha vídeos de **GTA 6** e de **mistérios reais** no YouTube, escolhe os melhores
 momentos com IA, gera o vídeo vertical com legenda, posta no TikTok, mede as views e aprende quais temas
-funcionam. Vídeo que passa de 250 views ganha Parte 2 (e Parte 3).
+funcionam. Vídeo que bate 10 curtidas (ou 250 views) ganha Parte 2 (e Parte 3).
 
-> **Status:** em reestruturação. Fase 0 (casa nova) concluída.
+> **Status:** em reestruturação. Fase 0 (casa nova), fase 3a (serviço de IA) e painel novo concluídos.
 > Plano completo: [`superpowers/specs/2026-12-01-reestruturacao-design.md`](superpowers/specs/2026-12-01-reestruturacao-design.md)
 
 ## Dia a dia
@@ -13,7 +13,7 @@ funcionam. Vídeo que passa de 250 views ganha Parte 2 (e Parte 3).
 |---|---|
 | Ligar o agente | duplo clique em `iniciar.bat` (ele também liga sozinho com o Windows) |
 | Desligar | feche a janela "Agente de Cortes" |
-| Ver o que ele está fazendo | painel: http://localhost:8765 · ou `logs\agente.log` |
+| Ver e controlar tudo | painel: http://localhost:8765 (etapa atual, fila, resultados, temas, IAs, configurações) |
 | Testar um ciclo sem deixar rodando | `testar.bat` |
 | Cortar um vídeo específico | `cortar_video.bat` |
 | Testar cortes sem postar | `testar_cortes.bat` (resultado em `teste\`) |
@@ -29,9 +29,11 @@ funcionam. Vídeo que passa de 250 views ganha Parte 2 (e Parte 3).
 D:\CortesAgent\
 ├── agente.py            ← o loop principal (vai ser quebrado em etapas na fase 4)
 ├── cortes\              ← módulos: fontes (YouTube/TikTok), ia, render, postar, serie, temas, duracao, config
-├── painel.py / .html    ← painel web (porta 8765) e acesso pelo celular
+│   ├── servicos\        ← conversa com o mundo de fora: llm (rodízio de IA), cota, cota_db
+│   └── painel\          ← dados (lê) · acoes (muda) · servidor · etapa · config_editor · static\painel.html
+├── painel.py            ← liga o painel (porta 8765); o painel mora em cortes\painel\
 ├── ferramentas\         ← scripts avulsos (corrigir_caminhos)
-├── scripts\             ← git_instalar, git, commit, migrar
+├── scripts\             ← git_instalar, git, commit, salvar, migrar
 ├── testes\              ← testes automáticos (pytest)
 ├── config.yaml          ← comportamento: horários, durações, temas, provedores de IA
 ├── .env                 ← SEGREDOS (chaves, sessionid) — fora do Git
@@ -47,10 +49,9 @@ D:\CortesAgent\
 |---|---|---|
 | `GROQ_API_KEY` | IA principal + transcrição reserva | console.groq.com → API Keys |
 | `GROQ2_API_KEY` | segunda conta Groq (outra cota) | idem, outra conta |
-| `CEREBRAS_API_KEY` | IA extra no rodízio (1 mi tokens/dia) | cloud.cerebras.ai |
+| `CEREBRAS_API_KEY` | **1ª IA forte do rodízio** (1 mi tokens/dia) — muito recomendada | cloud.cerebras.ai |
 | `GEMINI_API_KEY` | IA extra no rodízio | aistudio.google.com/apikey |
 | `OPENROUTER_API_KEY` | IA extra, último recurso | openrouter.ai/keys |
-| `FREELLMAPI_KEY` | roteador local (a ser removido na fase 3) | — |
 | `TIKTOK_SESSIONID` | ler views/comentários e postar | ver `docs\LEIA-ME-antigo.txt`, item 3 |
 
 Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
@@ -60,6 +61,14 @@ Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
 - [ADR-000](decisoes/ADR-000-modelo.md) — o que é um ADR e o modelo
 - [ADR-001](decisoes/ADR-001-git-em-vez-de-copias.md) — Git em vez de cópias da pasta
 - [ADR-002](decisoes/ADR-002-segredos-fora-do-codigo.md) — segredos fora do código
+- [ADR-003](decisoes/ADR-003-servico-de-ia-com-niveis.md) — serviço de IA com níveis e cota guardada
+- [ADR-004](decisoes/ADR-004-painel-reescrito.md) — painel reescrito: separar o que lê do que muda
+- [ADR-005](decisoes/ADR-005-nichos.md) — nichos (GTA 6 + Mistérios reais) e meta por curtidas
+
+## Etapas e serviços
+
+- [Serviço de IA (rodízio)](etapas/servico-llm.md) — níveis, o que acontece em cada erro, onde ver a cota
+- [Painel](etapas/painel.md) — abas, ações, como acrescentar uma tela ou um campo
 
 ## Testes
 

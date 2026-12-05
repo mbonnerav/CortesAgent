@@ -7,7 +7,7 @@ Ciclo:
  4. Se está no horário/limite: posta o melhor corte da fila (nunca abaixo de duracao.MIN_SEC)
  5. A cada serie.INTERVALO_VIEWS_H: corte com views >= VIEWS_PARTE2 (ou pedido nos comentários) ganha a próxima parte
 """
-import sys, re, time, random, logging, shutil, traceback, datetime as dt
+import sys, re, json, time, random, logging, shutil, traceback, datetime as dt
 from pathlib import Path
 from logging.handlers import RotatingFileHandler
 import yaml
@@ -17,6 +17,8 @@ sys.path.insert(0, str(BASE))
 from cortes.db import DB
 from cortes import config, fontes, temas, render, postar, duracao, serie
 from cortes.ia import IA
+from cortes.legenda import montar_descricao
+from cortes.servicos.llm import IAEsgotada
 
 PASTAS = {k: BASE / k for k in ("trabalho", "prontos", "postados", "logs", "dados")}
 for p in PASTAS.values():
@@ -150,7 +152,7 @@ def produzir_visual(db, cfg, ia, tema):
         nome = f"{dt.datetime.now():%Y%m%d_%H%M}_{v['id']}_vis"
         saida = render.renderizar_visual(cfg["_ffmpeg"], arq, info_m.get("duration"), t.get("titulo", ""), cfg,
                                          PASTAS["prontos"], nome)
-        desc = f"{t.get('legenda', '')}\n\n{t.get('hashtags', '')} {cfg['tiktok']['hashtags_fixas']}\n📺 Crédito: {v['canal']}"
+        desc = montar_descricao(t.get("legenda", ""), t.get("hashtags", ""), temas.hashtags_do_tema(cfg, tema), v["canal"])
         db.x("""INSERT INTO cortes(fonte,tema,arquivo,titulo,legenda,inicio,fim,nota,status,criado,revisao)
                 VALUES(?,?,?,?,?,0,0,8,'fila',?,?)""", v["id"], tema, str(saida), t.get("titulo"), desc, time.time(),
              "modo visual (timelapse)")
@@ -164,6 +166,13 @@ def produzir_visual(db, cfg, ia, tema):
 
 
 def produzir(db, cfg, ia):
+    livre = ia.llm.livre_em("forte")
+    if livre > time.time() + ia.llm.espera_max:
+        if db.get("ia_aviso") != int(livre):  # avisa uma vez por pausa, não a cada minuto
+            log.info("⏳ IAs fortes esgotadas até %s — produção espera (a fila continua postando)",
+                     time.strftime("%H:%M", time.localtime(livre)))
+            db.set("ia_aviso", int(livre))
+        return
     tentados = set()
     for _ in range(3):  # se a busca de um tema falhar, segue para o próximo tema
         tema = temas.escolher_tema(db, cfg, excluir=tentados)
@@ -216,6 +225,11 @@ def produzir(db, cfg, ia):
         if lang and not lang.startswith("pt"):
             motivos["não é em português"] = motivos.get("não é em português", 0) + 1
             continue  # só vídeos falados em português
+        ok, motivo = temas.fonte_combina(cfg, tema, " ".join([info.get("title") or "", (info.get("description") or "")[:600],
+                                                             " ".join(info.get("tags") or [])]))
+        if not ok:
+            motivos[motivo] = motivos.get(motivo, 0) + 1
+            continue  # vídeo de outro nicho (ex.: caça-fantasma real num tema de GTA)
         sc = fontes.velocidade(info) * (1.5 if info.get("heatmap") else 1.0)
         if sc > melhor_score:
             melhor, melhor_score, info_m = c, sc, info
@@ -250,7 +264,10 @@ def produzir(db, cfg, ia):
             log.info("Sem comentários com minutagem: %s", str(e)[:120])
     log.info("Fonte: %s (%s, %s views, %.0f views/dia, %d picos de replay)", v["titulo"], v["canal"],
              info_m.get("view_count"), melhor_score, len(pk))
-    processar_fonte(db, cfg, ia, v, tema, pk)
+    try:
+        processar_fonte(db, cfg, ia, v, tema, pk)
+    except IAEsgotada:
+        return  # a fonte volta a ser candidata quando houver IA forte livre
 
 
 def processar_fonte(db, cfg, ia, v, tema, pk):
@@ -283,7 +300,7 @@ def processar_fonte(db, cfg, ia, v, tema, pk):
         dmin = duracao.limites(cfg)[0]
         for i, c in enumerate(cortes):
             info = {"titulo": c.get("titulo"), "notas": c["notas"], "nota_ia": c["nota"],
-                    "ia": getattr(ia, "ultimo_modelo", "?"), "texto_topo": c.get("texto_topo")}
+                    "ia": c.get("ia"), "texto_topo": c.get("texto_topo")}
             resumo.append(info)
             det = " ".join(f"{k}={n:g}" for k, n in c["notas"].items())
             log.info("🧠 IA: %.1f–%.1fs nota %.1f (%s) — %s", c["inicio"], c["fim"], c["nota"], det, c.get("titulo"))
@@ -304,8 +321,10 @@ def processar_fonte(db, cfg, ia, v, tema, pk):
             try:
                 rv = ia.revisar(palavras, c["inicio"], c["fim"], c.get("titulo", ""), c.get("legenda", ""), tema,
                                 v["titulo"], suspense, abertura)
+            except IAEsgotada:
+                raise  # sem IA forte para revisar: o corte espera (nunca aprova sem revisão)
             except Exception as e:
-                rv = {"aprovar": c["nota"] >= 8, "nota": c["nota"], "motivo": f"revisor indisponível: {e}"[:200]}
+                rv = {"aprovar": False, "nota": 0, "motivo": f"revisor com erro: {e}"[:200]}
             crit = rv.get("criterios") or {}
             info["revisor"] = dict(crit, nota=rv.get("nota"))
             det = " ".join(f"{k[:3]}={v:g}" for k, v in crit.items())
@@ -327,7 +346,7 @@ def processar_fonte(db, cfg, ia, v, tema, pk):
             eh_serie = serie.tem_continuacao(cfg, v["duracao"], b)  # sobra vídeo na fonte -> "Parte 1"
             ck = dict(c, titulo=f"{c.get('titulo', '')} (PARTE 1)" if eh_serie else c.get("titulo", ""),
                       rotulo="PARTE 1" if eh_serie else "",
-                      cta=f"PARTE 2 SE PASSAR DE {V} VIEWS" if eh_serie else None)
+                      cta=serie.cta_video(cfg, 2) if eh_serie else None)
             nome = f"{dt.datetime.now():%Y%m%d_%H%M}_{v['id']}_{i}_1"
             vid, off = video_do_trecho(cfg, v, pasta, a - 1.0, b + 1.0, cache_video)
             ck2 = dict(ck, inicio=a - off, fim=b - off, teaser=(tz[0] - off, tz[1] - off) if tz else None)
@@ -343,20 +362,27 @@ def processar_fonte(db, cfg, ia, v, tema, pk):
                 continue
             leg = c.get("legenda", "")
             if eh_serie:
-                leg = f"PARTE 1 — {leg}\nParte 2 se passar de {V} views 👀"
-            desc = f"{leg}\n\n{c.get('hashtags', '')} {cfg['tiktok']['hashtags_fixas']}".strip()
-            if v["canal"]:
-                desc += f"\n📺 Crédito: {v['canal']}"
+                leg = f"PARTE 1 — {leg}\n{serie.chamada(cfg, 2)}"
+            desc = montar_descricao(leg, c.get("hashtags", ""), temas.hashtags_do_tema(cfg, tema), v["canal"])
             (PASTAS["prontos"] / f"{nome}.txt").write_text(desc, encoding="utf-8")
             cid = db.x("""INSERT INTO cortes(fonte,tema,arquivo,titulo,legenda,inicio,fim,nota,status,criado,serie,parte,
-                          total,revisao,dur_fonte) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                          total,revisao,dur_fonte,ia_modelos) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                        v["id"], tema, str(saida), ck["titulo"], desc, a, b, nota, st, time.time(),
                        f"{v['id']}_{int(a)}" if eh_serie else None, 1 if eh_serie else None, 1 if eh_serie else None,
-                       rv.get("motivo"), v["duracao"])
+                       rv.get("motivo"), v["duracao"],
+                       json.dumps({"escolha": c.get("ia"), "revisao": rv.get("ia")}))
             info.update(corte_id=cid, resultado="aprovado", nota_final=round(nota, 1), legenda=desc)
             log.info("✅ Aprovado e pronto: %s — %s (nota %.1f, %.0fs)%s", saida.name, ck["titulo"], nota, dur_real,
                      " [Parte 1]" if eh_serie else "")
         db.x("UPDATE fontes SET status='ok' WHERE id=?", v["id"])
+    except IAEsgotada as e:
+        if any(r.get("resultado") == "aprovado" for r in resumo):
+            db.x("UPDATE fontes SET status='ok' WHERE id=?", v["id"])  # já rendeu corte: não refaz (evita duplicado)
+            log.info("⏳ %s — restante de '%s' descartado", e, v["titulo"])
+        else:
+            db.x("DELETE FROM fontes WHERE id=?", v["id"])  # volta a ser candidata
+            log.info("⏳ %s — '%s' fica para depois", e, v["titulo"])
+        raise
     except Exception as e:
         log.error("Falha processando %s: %s", v["url"], e)
         db.x("UPDATE fontes SET status='erro', erro=? WHERE id=?", str(e)[:500], v["id"])
@@ -510,6 +536,32 @@ def processar_pedidos(db):
         salvar(status="erro", msg=str(e)[:200])
 
 
+def processar_pedidos_partes(db, cfg, ia):
+    """Pedido do painel 'Fazer as próximas partes agora': gera Parte 2 (e 3) de um corte sem esperar a meta."""
+    lst = db.get("pedidos_partes", []) or []
+    p = next((x for x in lst if x.get("status") == "aguardando"), None)
+    if not p:
+        return
+
+    def salvar(**kw):
+        cur = db.get("pedidos_partes", []) or []
+        for x in cur:
+            if x.get("id") == p["id"]:
+                x.update(kw)
+        db.set("pedidos_partes", cur)
+    salvar(status="processando")
+    log.info("🎬 Pedido do painel: próximas partes do corte #%s até a PARTE %s", p["corte"], p.get("ate", 3))
+    try:
+        feitas = serie.gerar_partes(db, cortes_db(), cfg, ia, PASTAS, p["corte"], ate=p.get("ate", 3))
+        salvar(status="pronto", msg=", ".join(f["titulo"] for f in feitas) or "nenhuma parte possível")
+    except IAEsgotada as e:
+        salvar(status="aguardando", msg=str(e))  # tenta de novo quando a IA forte voltar
+        log.info("⏳ %s — próximas partes ficam para depois", e)
+    except Exception as e:
+        salvar(status="erro", msg=str(e)[:200])
+        log.warning("Pedido de partes falhou: %s", e)
+
+
 def rodar_avaliacao():
     """Teste do revisor sob demanda: existe dados/eval/RODAR_AVALIACAO -> roda avaliar_revisor.py."""
     import subprocess
@@ -590,9 +642,12 @@ def auto_manutencao(db):
             log.info("🔧 Downloader atualizado — reiniciando para carregar.")
             sys.exit(0)  # o iniciar.bat abre de novo em 30s
         log.warning("Não consegui atualizar o yt-dlp: %s", (r.stderr or r.stdout)[-300:])
-    # 2) painel.py mudou desde a última vez -> reinicia o servidor do painel
+    # 2) painel mudou desde a última vez (painel.py ou cortes/painel/*) -> reinicia o servidor do painel
     painel = BASE / "painel.py"
-    if os.name == "nt" and painel.exists() and db.get("painel_mtime") != painel.stat().st_mtime:
+    versao_painel = max([painel.stat().st_mtime] + [f.stat().st_mtime for f in (BASE / "cortes" / "painel").rglob("*")
+                                                     if f.is_file() and "__pycache__" not in f.parts]) \
+        if painel.exists() else None
+    if os.name == "nt" and painel.exists() and db.get("painel_mtime") != versao_painel:
         try:
             out = subprocess.run(["netstat", "-ano", "-p", "TCP"], capture_output=True, text=True,
                                  errors="replace").stdout
@@ -608,7 +663,7 @@ def auto_manutencao(db):
             subprocess.Popen([sys.executable, str(painel), "--sem-abrir"], cwd=str(BASE),
                              creationflags=0x00000008 | 0x08000000,  # DETACHED_PROCESS | CREATE_NO_WINDOW
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            db.set("painel_mtime", painel.stat().st_mtime)
+            db.set("painel_mtime", versao_painel)
             log.info("🖥️ Painel atualizado e reiniciado: http://localhost:8765")
         except Exception as e:
             log.warning("Não consegui reiniciar o painel: %s", e)
@@ -631,7 +686,7 @@ def main():
     auto_manutencao(db)
     abrir_leitor_live()
     checar_ytdlp()
-    ia = IA(cfg)
+    ia = IA(cfg, db)
     for t in (cfg.get("temas_iniciais") or []) + (cfg.get("temas_visuais") or []):
         db.add_tema(t, "inicial")
     for c in cfg.get("canais") or []:
@@ -694,6 +749,7 @@ def main():
             abrir_leitor_live()
             rodar_avaliacao()
             postar_proximo(db, cfg)
+            processar_pedidos_partes(db, cfg, ia)  # depois de postar: a Parte 1 sai antes das próximas
             fila = db.q("SELECT COUNT(*) n FROM cortes WHERE status IN ('fila','revisao')")[0]["n"]
             if fila < cfg["agente"]["fila_minima"] and not db.get("pausar_producao"):
                 produzir(db, cfg, ia)
@@ -711,7 +767,7 @@ def main():
         while time.time() < fim_espera and not db.get("postar_agora") and not (
                 PASTAS["dados"] / "eval" / "RODAR_AVALIACAO").exists() and not (
                 PASTAS["dados"] / "RODAR_LEITOR").exists() and not any(
-                p.get("status") == "aguardando" for p in (db.get("pedidos_corte", []) or [])):
+                p.get("status") == "aguardando" for p in (db.get("pedidos_corte", []) or []) + (db.get("pedidos_partes", []) or [])):
             if (BASE / "REINICIAR.flag").exists():
                 break
             time.sleep(15)

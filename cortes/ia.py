@@ -3,6 +3,9 @@ import json, logging, subprocess, time
 from pathlib import Path
 from groq import Groq, RateLimitError
 
+from cortes.servicos.cota_db import CotaDB
+from cortes.servicos.llm import LLM, IAEsgotada
+
 log = logging.getLogger("ia")
 JANELA_S = 12 * 60          # analisa o vídeo em blocos de 12 min
 BLOCO_AUDIO_S = 20 * 60     # envia o áudio em pedaços de 20 min (limite 25MB)
@@ -31,9 +34,16 @@ def _whisper_local(cfg):
 
 
 class IA:
-    def __init__(self, cfg):
+    def __init__(self, cfg, db=None, llm=None):
         self.cfg = cfg
         self.cli = Groq(api_key=cfg["groq_api_key"])
+        if llm is None:
+            if db is None:
+                from cortes.db import DB
+                db = DB(":memory:")
+            llm = LLM(cfg, CotaDB(db))
+        self.llm = llm
+        self.ultimas = {}  # tarefa -> "provedor:modelo" que respondeu por último
         self.m_txt = cfg["ia"]["modelo_texto"]
         self.m_aud = cfg["ia"]["modelo_audio"]
 
@@ -103,100 +113,17 @@ class IA:
         return out
 
     # ---------------- escolha dos cortes ----------------
-    # ------------------------------------------------------------ rodízio de IAs grátis
-    def _pool(self):
-        if getattr(self, "_pool_cache", None) is not None:
-            return self._pool_cache
-        provs = (self.cfg.get("ia") or {}).get("provedores") or []
-        if not provs:
-            provs = [{"nome": "groq", "url": "https://api.groq.com/openai/v1",
-                      "modelos": [self.m_txt]}]
-        pool = []
-        for p in provs:
-            chave = (p.get("chave") or "").strip() or (self.cfg["groq_api_key"] if p["nome"] == "groq" else "")
-            if not chave or "COLE" in chave:
-                continue
-            modelos = p.get("modelos") or self._descobrir_modelos(p["url"], chave)
-            for m in modelos:
-                pool.append({"prov": p["nome"], "url": p["url"].rstrip("/"), "chave": chave, "modelo": m,
-                             "pausa_ate": 0.0, "morto": False})
-        log.info("Rodízio de IAs: %s", ", ".join(f"{x['prov']}:{x['modelo']}" for x in pool))
-        self._pool_cache = pool
-        return pool
+    # ------------------------------------------------------------ IA de texto (serviço com rodízio)
+    def _chat(self, tarefa, sistema, usuario, temp=0.4, nivel="forte"):
+        """Toda chamada de texto passa por aqui -> cortes/servicos/llm.py. Guarda qual modelo respondeu."""
+        r = self.llm.chat_json(sistema, usuario, temp=temp, nivel=nivel)
+        self.ultimas[tarefa] = r.modelo
+        self.ultimo_modelo = r.modelo
+        return r.dados
 
-    def _descobrir_modelos(self, url, chave):
-        import requests, re as _re
-        try:
-            r = requests.get(url.rstrip("/") + "/models", headers={"Authorization": f"Bearer {chave}"}, timeout=20)
-            ids = [m.get("id", "") for m in r.json().get("data", [])]
-        except Exception:
-            return []
-        bons = _re.compile(r"gpt-oss-120b|gemini-[\d.]+-flash$|llama-3\.3-70b|qwen.*(235|32|27)b|deepseek.*(v3|chat)|:free$", _re.I)
-        ruins = _re.compile(r"vision|embed|guard|tts|whisper|audio|image|lite|preview-tts", _re.I)
-        out = [i for i in ids if bons.search(i) and not ruins.search(i)]
-        return out[:4]
-
-    def _chat_json(self, sistema, usuario, temp=0.4):
-        import requests, re as _re
-        pool = self._pool()
-        if not pool:
-            raise RuntimeError("nenhuma IA configurada")
-        fim = time.time() + 900
-        while time.time() < fim:
-            vivos = [x for x in pool if not x["morto"]]
-            if not vivos:
-                raise RuntimeError("todos os modelos falharam")
-            prontos = [x for x in vivos if x["pausa_ate"] <= time.time()]
-            if not prontos:
-                espera = min(x["pausa_ate"] for x in vivos) - time.time()
-                log.info("Todas as IAs no limite, aguardando %.0fs...", espera)
-                time.sleep(max(2, min(espera, 120)))
-                continue
-            x = prontos[0]
-            body = {"model": x["modelo"], "temperature": temp,
-                    "messages": [{"role": "system", "content": sistema + " Responda SOMENTE com JSON válido."},
-                                 {"role": "user", "content": usuario}],
-                    "response_format": {"type": "json_object"}}
-            if "gpt-oss" in x["modelo"] and x["prov"] == "groq":
-                body["reasoning_effort"] = "low"
-            try:
-                r = requests.post(x["url"] + "/chat/completions", json=body, timeout=180,
-                                  headers={"Authorization": f"Bearer {x['chave']}"})
-                if r.status_code == 400 and "response_format" in r.text:
-                    body.pop("response_format")
-                    r = requests.post(x["url"] + "/chat/completions", json=body, timeout=180,
-                                      headers={"Authorization": f"Bearer {x['chave']}"})
-            except Exception as e:
-                local = "127.0.0.1" in x["url"] or "localhost" in x["url"]
-                espera = 600 if local else 30  # roteador local desligado: não fica tentando a cada bloco
-                for y in pool:
-                    if y["url"] == x["url"]:
-                        y["pausa_ate"] = time.time() + espera
-                log.info("IA %s fora do ar (%s) — pulando por %d min", x["prov"], str(e)[:60], espera // 60 or 1)
-                continue
-            if r.status_code == 429 or r.status_code >= 500:
-                ra = r.headers.get("retry-after")
-                try:
-                    ra = float(ra)
-                except (TypeError, ValueError):
-                    ra = 60
-                x["pausa_ate"] = time.time() + min(max(ra, 10), 900)
-                log.info("IA %s:%s no limite — trocando de modelo", x["prov"], x["modelo"])
-                continue
-            if r.status_code in (400, 401, 403, 404):
-                x["morto"] = True
-                log.info("IA %s:%s indisponível (%s) — removida do rodízio", x["prov"], x["modelo"], r.status_code)
-                continue
-            try:
-                txt = r.json()["choices"][0]["message"]["content"] or ""
-                m = _re.search(r"\{.*\}", txt, _re.S)
-                res = json.loads(m.group(0) if m else txt)
-                self.ultimo_modelo = f"{x['prov']}:{x['modelo']}"
-                return res
-            except Exception:
-                x["pausa_ate"] = time.time() + 20
-                continue
-        raise RuntimeError("IAs ocupadas por tempo demais")
+    def _chat_leve(self, tarefa, sistema, usuario, temp=0.4):
+        """Tarefas simples (subtemas, curadoria, títulos): aceita qualquer modelo do rodízio."""
+        return self._chat(tarefa, sistema, usuario, temp=temp, nivel="qualquer")
 
     # pesos da nota final (0-10) a partir das 4 notas que a IA devolve
     NOTAS = {"gancho": 0.3, "curiosidade": 0.3, "virada": 0.25, "final_suspense": 0.15}
@@ -272,8 +199,10 @@ class IA:
             u = (f"Vídeo: {titulo_video}\nAssunto do canal: {tema}\n"
                  f"{pedido.format(v=v) if v is not None else pedido}\n\n{texto}")
             try:
-                res = self._chat_json(sistema, u)
+                res = self._chat("escolha", sistema, u)
                 candidatos += res.get("cortes", [])
+            except IAEsgotada:
+                raise
             except Exception as e:
                 log.warning("Falha na análise de um bloco: %s", e)
         # valida e alinha às palavras (a duração final é ajustada depois, em duracao.ajustar)
@@ -303,6 +232,7 @@ class IA:
             c["teaser"] = self.teaser_valido(c.get("teaser"), palavras, c["inicio"], c["fim"])
             c["texto_topo"] = str(c.get("texto_topo") or "").strip()[:70]
             c["continua"] = bool(c.get("continua"))
+            c["ia"] = self.ultimas.get("escolha")
             ok.append(c)
         minimo = 0 if inicio_fixo is not None else self.cfg["agente"].get("nota_minima", 7)
         ok = [c for c in ok if c["nota"] >= minimo]
@@ -331,7 +261,7 @@ class IA:
         return (max(ini, ws[0]["s"] - 0.1), min(fim, ws[-1]["e"] + 0.2))
 
     def subtemas(self, tema):
-        r = self._chat_json(
+        r = self._chat_leve("subtemas",
             "Você planeja conteúdo de canal de cortes no TikTok Brasil. Responda só JSON.",
             f'O tema "{tema}" está dando muitas visualizações. Sugira 3 buscas do YouTube (em português) '
             'de assuntos parecidos/derivados para achar mais vídeos que vão viralizar. '
@@ -341,7 +271,7 @@ class IA:
 
     def curar_tendencias(self, termos):
         """Filtra o Google Trends: só o que vira corte viral, e transforma em busca de YouTube."""
-        r = self._chat_json(
+        r = self._chat_leve("tendencias",
             "Você planeja um canal de cortes no TikTok Brasil. Responda só JSON.",
             "Assuntos em alta no Google hoje: " + "; ".join(termos) + "\n\n"
             "Escolha no máximo 3 que renderiam CORTES virais (entrevista, podcast, polêmica de famoso, "
@@ -406,7 +336,7 @@ class IA:
         return out
 
     BLOQUEIO_SISTEMA = (
-        "Você é o filtro de segurança de um canal brasileiro de cortes de GTA 6 no TikTok. Responda só se o corte "
+        "Você é o filtro de segurança de um canal brasileiro de cortes no TikTok (GTA 6 e mistérios reais). Responda só se o corte "
         "deve ser BLOQUEADO. Gameplay de videogame e reação de streamer são permitidos. BLOQUEIE se houver: "
         "1) propaganda, patrocínio, cupom, link na bio, ou divulgação de casa de apostas/bet/cassino/jogo do tigrinho "
         "(aposta de brincadeira entre amigos ou desafio com o chat NÃO é motivo); 2) política partidária ou eleitoral; "
@@ -418,7 +348,7 @@ class IA:
         "capítulo, cena, trailer de filme, jogo de futebol). Na dúvida, bloqueie.")
 
     def checar_bloqueio(self, texto, titulo_video, tema):
-        r = self._chat_json(self.BLOQUEIO_SISTEMA,
+        r = self._chat("bloqueio", self.BLOQUEIO_SISTEMA,
                             f"Vídeo de origem: {titulo_video}\nAssunto: {tema}\n\nFALA DO CORTE:\n{texto}\n\n"
                             'Responda JSON: {"bloquear": true/false, "regra": número da regra ou 0, "motivo": "curto"}',
                             temp=0.0)
@@ -438,7 +368,8 @@ class IA:
         for i, (a, b, t) in enumerate(frs):
             marca = "  " if (a < inicio - 0.5 or a > fim) else "▶ "
             linhas.append(f"{marca}{i}. [{a - inicio:+.0f}s] {t}")
-        canal = ag.get("descricao_canal") or self.CANAL_PADRAO
+        from cortes.temas import nicho_de
+        canal = (nicho_de(self.cfg, tema) or {}).get("descricao") or ag.get("descricao_canal") or self.CANAL_PADRAO
         u = (f"Vídeo de origem: {titulo_video}\nAssunto: {tema}\nTítulo na tela: {titulo}\nLegenda do post: {legenda}\n"
              f"Corte atual: {fim - inicio:.0f}s{' (vai virar série Parte 1/2/3)' if serie else ''}. "
              f"Frases marcadas com ▶ estão DENTRO do corte; as outras são o que vem antes/depois (pode usar no ajuste).\n"
@@ -451,7 +382,7 @@ class IA:
              '"motivo":"1 frase objetiva sobre o principal ponto forte ou fraco",'
              '"titulo_melhor":"título mais forte em CAIXA ALTA, 3-7 palavras, sem entregar o final (ou vazio)"}')
         sistema = self.REVISOR_SISTEMA.format(canal=canal, dmin=dmin, dmax=dmax)
-        r = self._chat_json(sistema, u, temp=0.1)
+        r = self._chat("revisao", sistema, u, temp=0.1)
         LIM = {"gancho": 3, "entendimento": 2, "climax": 3, "conversa": 2}
 
         def crit_de(x):
@@ -468,14 +399,14 @@ class IA:
         if not r.get("bloqueio") and minimo - 2 <= nota <= minimo + 1:
             # caso de fronteira: segunda opinião e média (a nota de IA oscila de uma chamada para outra)
             try:
-                r2 = self._chat_json(sistema, u, temp=0.4)
+                r2 = self._chat("revisao2", sistema, u, temp=0.4)
                 c2 = crit_de(r2)
                 crit = {k: round((crit[k] + c2[k]) / 2, 1) for k in crit}
                 nota = round(sum(crit.values()), 1)
                 if r2.get("bloqueio"):
                     r["bloqueio"], r["motivo_bloqueio"] = True, r2.get("motivo_bloqueio") or r2.get("motivo")
             except Exception:
-                pass
+                pass  # segunda opinião é opcional (inclusive se as IAs fortes esgotarem aqui)
         # ajuste de início/fim pelas frases indicadas
         ni, nf = inicio, fim
         try:
@@ -493,18 +424,20 @@ class IA:
             texto = " ".join(t for a, b, t in frs if ni - 0.5 <= a <= nf)
             try:
                 bloq, motivo_bloq = self.checar_bloqueio(texto, titulo_video, tema)
+            except IAEsgotada:
+                raise  # checagem de direitos não é pulada: o corte espera
             except Exception as e:
                 log.info("Checagem de bloqueio indisponível: %s", e)
         aprovar = (not bloq) and nota >= minimo and crit["gancho"] >= 1 and crit["climax"] >= 1
         motivo = (motivo_bloq or r.get("motivo") or "") if bloq else (r.get("motivo") or "")
         return {"aprovar": aprovar, "nota": nota, "motivo": str(motivo)[:240], "bloqueio": bloq,
                 "titulo_melhor": r.get("titulo_melhor") or "", "inicio": ni, "fim": nf, "criterios": crit,
-                "ajustado": (abs(ni - inicio) > 0.5 or abs(nf - fim) > 0.5)}
+                "ajustado": (abs(ni - inicio) > 0.5 or abs(nf - fim) > 0.5), "ia": self.ultimas.get("revisao")}
 
     def revisar_v1(self, texto, titulo, legenda, tema, dur, serie=False):
         """Revisor antigo — mantido só para comparação na avaliação."""
 
-        r = self._chat_json(
+        r = self._chat_leve("revisao_v1",
             "Você é o REVISOR final de um canal de cortes no TikTok Brasil. Seu trabalho é BARRAR conteúdo fraco. "
             "Só aprove se uma pessoa comum, rolando o feed, pararia para assistir até o fim e comentaria/compartilharia. "
             "Reprove se: começa sem gancho; precisa de contexto que o espectador não tem; é morno, técnico ou explicativo; "
@@ -519,7 +452,7 @@ class IA:
         return r
 
     def titulo_visual(self, titulo_video, tema):
-        r = self._chat_json(
+        r = self._chat_leve("titulo_visual",
             "Você cria títulos de TikTok em português para vídeos de construção/timelapse que prendem a atenção. Responda só JSON.",
             f'Vídeo original: "{titulo_video}" (assunto: {tema}). Crie: título curto na tela (3-7 palavras, CAIXA ALTA, '
             'curiosidade, ex.: "CONSTRUÍRAM UMA PISCINA SÓ COM AS MÃOS", "ELES FIZERAM ISSO DO ZERO"), '

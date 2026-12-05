@@ -18,10 +18,9 @@ def _token(base):
 
 def _painel(base, token):
     sys.path.insert(0, str(base))
-    import painel
-    from http.server import ThreadingHTTPServer
-    painel.TOKEN = token
-    srv = ThreadingHTTPServer(("127.0.0.1", PORTA), painel.H)
+    from cortes.painel import servidor
+    servidor.TOKEN = token
+    srv = servidor.servir(base, porta=PORTA)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 

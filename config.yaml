@@ -3,12 +3,12 @@
 # ============================================================
 
 # 1) Chave GRATUITA da Groq (transcrição + IA que escolhe os cortes)
-groq_api_key: "${GROQ_API_KEY}"
+groq_api_key: "${GROQ_API_KEY}"   # valor fica no .env
 
 # 2) TikTok
 tiktok:
   usuario: "mbtake99"
-  sessionid: "${TIKTOK_SESSIONID}"
+  sessionid: "${TIKTOK_SESSIONID}"   # valor fica no .env
   sec_uid: "MS4wLjABAAAAKJcysQ3AGOxyKeEFTserxchdUcQ2KEk0ZzxBuwND8fjz-jiZtTwmPLDiLWJtSlht"
   # Cookies para o yt-dlp ler o perfil/comentários (ordem: navegador > arquivo > sessionid acima)
   cookies_navegador: ""          # ex.: "firefox" ou "edge" (o Chrome aberto costuma bloquear a leitura)
@@ -45,12 +45,38 @@ temas_iniciais:
   - "GTA 6 lendas urbanas"
   - "GTA 6 teorias"
   - "GTA 6 curiosidades que ninguém percebeu"
+  # Mistérios reais (nicho novo, em teste)
+  - "casos misteriosos sem explicação"
+  - "lendas urbanas brasileiras"
+  - "casas assombradas investigação"
+  - "mistérios do Brasil"
+  - "caçadores de lendas"
 
 # 5) Comportamento
 agente:
-  foco:                         # tema precisa ter 1 palavra de CADA grupo (apague para voltar a variar)
-    - ["gta"]
-    - ["bug", "glitch", "mistério", "misterio", "segredo", "easter egg", "lenda", "teoria", "curiosidade"]
+  # Nichos do canal. Tema entra no nicho se tiver 1 palavra de CADA grupo (e nenhuma de "excluir").
+  # peso = fatia dos cortes novos. fonte_precisa = o vídeo do YouTube tem que falar disso (título/descrição/tags).
+  # Ver docs/decisoes/ADR-005-nichos.md
+  nichos:
+    - nome: "GTA 6"
+      peso: 0.7
+      grupos:
+        - ["gta"]
+        - ["bug", "glitch", "mistério", "misterio", "segredo", "easter egg", "lenda", "teoria", "curiosidade"]
+      fonte_precisa: ["gta"]
+      hashtags: "#GTA6 #GTAVI #cortes"
+      descricao: "Cortes de GTA 6: bugs, easter eggs, mistérios, teorias e reações de streamers brasileiros jogando."
+    - nome: "Mistérios reais"
+      peso: 0.3
+      grupos:
+        - ["mistério", "misterio", "lenda", "assombr", "paranormal", "sobrenatural", "inexplic", "desaparec",
+           "fantasma", "ovni", "enigma", "ritual", "amaldiço", "satân", "satan", "caçadores de lendas"]
+      excluir: ["gta", "jogo", "game", "gameplay", "minecraft", "roblox", "free fire", "fortnite"]
+      fonte_precisa: ["mistério", "misterio", "lenda", "assombr", "paranormal", "sobrenatural", "inexplic",
+                      "desaparec", "fantasma", "ovni", "enigma", "ritual", "amaldiço", "satân", "satan", "caso"]
+      hashtags: "#misterio #lendasurbanas #paranormal #cortes"
+      descricao: "Cortes de mistérios da vida real: lendas urbanas, lugares assombrados, investigação paranormal, OVNIs e
+        casos sem explicação, de youtubers brasileiros. Nada de tragédia real, crime ou pessoa real acusada."
   intervalo_ciclo_min: 30
   fila_minima: 6
   cortes_por_video: 3
@@ -74,7 +100,8 @@ duracao:
 
 # 5c) Série Parte 1 / 2 / 3 (banco: dados/cortes.db)
 serie:
-  VIEWS_PARTE2: 250          # views para liberar a próxima parte
+  CURTIDAS_PARTE2: 10        # meta prometida na legenda: bateu isso de curtidas, sai a próxima parte
+  VIEWS_PARTE2: 250          # também libera a próxima parte (meta secundária, não aparece na legenda)
   MAX_PARTES: 3
   INTERVALO_VIEWS_H: 2       # de quanto em quanto tempo confere views/comentários
   JANELA_H: 72               # acompanha cada post por até 72h
@@ -97,30 +124,31 @@ whisper:
   dispositivo: "cpu"              # a RX 580 (AMD) não é suportada pelo faster-whisper; CPU com int8
   threads: 4
 
-# 7) IA (Groq)
+# 7) IA — rodízio de provedores grátis (serviço: cortes/servicos/llm.py · docs/etapas/servico-llm.md)
 ia:
-  modelo_texto: "openai/gpt-oss-120b"   # se der limite, use "openai/gpt-oss-20b"
-  modelo_audio: "whisper-large-v3-turbo"
-  # Rodízio: quando um modelo bate no limite grátis, passa para o próximo.
-  # Para adicionar mais IAs grátis, cole a chave em "chave" (deixe modelos vazio que ele descobre sozinho).
+  modelo_texto: "openai/gpt-oss-120b"
+  modelo_audio: "whisper-large-v3-turbo"   # transcrição reserva (Groq), quando o Whisper local falha
+  # Modelos FORTES: os únicos que escolhem e revisam cortes. Se todos esgotarem, a produção ESPERA
+  # (a fila continua postando). Tarefas simples (subtemas, tendências) aceitam qualquer modelo.
+  modelos_fortes: ["gpt-oss-120b", "gemini-[\\d.]+-flash$", "llama-3\\.3-70b", "qwen3.*235b", "deepseek"]
+  espera_max_s: 120        # se a próxima IA forte só libera depois disso, desiste e tenta no próximo ciclo
+  reserva_tokens: 3000     # troca de modelo ANTES de zerar a cota (lido dos cabeçalhos do provedor)
+  # Ordem = prioridade. Chave vazia no .env = provedor pulado. "modelos" vazio = descobre sozinho.
   provedores:
-    - nome: freellmapi      # roteador no seu PC (tenta primeiro)
-      url: "http://127.0.0.1:31415/v1"
-      chave: "${FREELLMAPI_KEY}"
-      modelos: ["auto:default"]
-    - nome: groq            # usa a groq_api_key lá de cima
+    - nome: cerebras        # grátis, ~1 milhão de tokens/dia: https://cloud.cerebras.ai
+      url: "https://api.cerebras.ai/v1"
+      chave: "${CEREBRAS_API_KEY}"
+      modelos: ["gpt-oss-120b"]
+    - nome: groq            # usa a GROQ_API_KEY
       url: "https://api.groq.com/openai/v1"
-      modelos: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "minimaxai/minimax-m2.7", "openai/gpt-oss-20b"]
+      modelos: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
     - nome: groq2           # segunda conta Groq (limite próprio)
       url: "https://api.groq.com/openai/v1"
       chave: "${GROQ2_API_KEY}"
-      modelos: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "minimaxai/minimax-m2.7", "openai/gpt-oss-20b"]
-    - nome: cerebras        # grátis: https://cloud.cerebras.ai
-      url: "https://api.cerebras.ai/v1"
-      chave: "${CEREBRAS_API_KEY}"
+      modelos: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
     - nome: gemini          # grátis: https://aistudio.google.com/apikey
       url: "https://generativelanguage.googleapis.com/v1beta/openai"
       chave: "${GEMINI_API_KEY}"
-    - nome: openrouter      # grátis: https://openrouter.ai/keys
+    - nome: openrouter      # grátis (50/dia): https://openrouter.ai/keys
       url: "https://openrouter.ai/api/v1"
       chave: "${OPENROUTER_API_KEY}"

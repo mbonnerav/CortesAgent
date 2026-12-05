@@ -17,15 +17,70 @@ def mediana_canal(st):
     return statistics.median(todas) if todas else 0
 
 
-def no_foco(cfg, texto):
-    """True se o texto bate com o foco do canal (agente.foco no config). Sem foco = tudo vale."""
-    foco = cfg.get("agente", {}).get("foco") or []
+def nichos(cfg):
+    """Nichos do canal (agente.nichos). Config antigo com 'foco' vira um nicho só. Vazio = tudo vale."""
+    ag = cfg.get("agente") or {}
+    if ag.get("nichos"):
+        return ag["nichos"]
+    foco = ag.get("foco") or []
+    if not foco:
+        return []
+    grupos = [foco] if all(isinstance(g, str) for g in foco) else [g if isinstance(g, list) else [g] for g in foco]
+    return [{"nome": "Foco", "peso": 1, "grupos": grupos}]
+
+
+def _tem(t, palavras):
+    return any(w.lower() in t for w in palavras or [])
+
+
+def nicho_de(cfg, texto):
+    """Primeiro nicho cujo cada grupo de palavras aparece no texto (e nenhuma palavra de 'excluir')."""
+    ns = nichos(cfg)
+    if not ns:
+        return {"nome": "Geral", "peso": 1}
     t = (texto or "").lower()
-    grupos = [g if isinstance(g, list) else [g] for g in foco]
-    if foco and all(isinstance(g, str) for g in foco):
-        grupos = [foco]  # lista simples: basta uma palavra
-    # lista de listas: precisa bater uma palavra de CADA grupo
-    return all(any(w.lower() in t for w in g) for g in grupos)
+    for n in ns:
+        if all(_tem(t, g) for g in n.get("grupos") or []) and not _tem(t, n.get("excluir")):
+            return n
+    return None
+
+
+def no_foco(cfg, texto):
+    """True se o tema pertence a algum nicho do canal."""
+    return nicho_de(cfg, texto) is not None
+
+
+def sortear_nicho(cfg, disponiveis, rnd=random.random):
+    """Sorteia um nicho pelo peso, só entre os que têm tema disponível agora."""
+    ns = [n for n in nichos(cfg) if n["nome"] in disponiveis] or \
+        ([{"nome": d, "peso": 1} for d in sorted(disponiveis)] if disponiveis else [])
+    if not ns:
+        return None
+    total = sum(float(n.get("peso", 1)) for n in ns)
+    x, acc = rnd() * total, 0.0
+    for n in ns:
+        acc += float(n.get("peso", 1))
+        if x < acc:
+            return n["nome"]
+    return ns[-1]["nome"]
+
+
+def fonte_combina(cfg, tema, texto_fonte):
+    """O vídeo-fonte é do mesmo nicho do tema? (evita vídeo de caça-fantasma num tema de GTA, e vice-versa)"""
+    n = nicho_de(cfg, tema)
+    if not n or not (n.get("fonte_precisa") or n.get("excluir")):
+        return True, ""
+    t = (texto_fonte or "").lower()
+    if n.get("fonte_precisa") and not _tem(t, n["fonte_precisa"]):
+        return False, f"não é sobre {n['nome']}"
+    if _tem(t, n.get("excluir")):
+        return False, f"não é {n['nome']}"
+    return True, ""
+
+
+def hashtags_do_tema(cfg, tema):
+    n = nicho_de(cfg, tema)
+    return (n or {}).get("hashtags") or (cfg.get("tiktok") or {}).get("hashtags_fixas", "")
 
 
 def escolher_tema(db, cfg, excluir=()):
@@ -35,6 +90,12 @@ def escolher_tema(db, cfg, excluir=()):
              and not fontes.fonte_pausada(cfg, f"youtube:{t['nome']}")]
     if not temas:
         return None
+    # primeiro o nicho (pelo peso), depois o tema dentro dele — senão o nicho com mais temas engole o outro
+    por_nicho = {}
+    for t in temas:
+        por_nicho.setdefault(nicho_de(cfg, t["nome"])["nome"], []).append(t)
+    nicho = sortear_nicho(cfg, set(por_nicho))
+    temas = por_nicho.get(nicho, temas)
     st = stats_temas(db)
     novos = [t for t in temas if len(st.get(t["nome"], [])) < ag["posts_para_julgar_tema"]]
     # temas com posts ainda não medidos também contam como "em teste"

@@ -1,0 +1,485 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mb Take — painel do agente</title>
+<link rel="icon" href="/logo">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --fundo:#15122E;--painel:#1E1A3F;--painel2:#251F4C;--linha:#322C5E;
+  --acao:#FF4F9A;--ok:#3FE3DC;--aviso:#FFB547;--erro:#FF6B6B;
+  --texto:#F1EDFF;--apagado:#A49DCC;
+  --t-display:"Bricolage Grotesque",system-ui,sans-serif;--t-corpo:"Atkinson Hyperlegible",system-ui,sans-serif;
+  --r-peq:8px;--r-med:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fundo);color:var(--texto);font:16px/1.5 var(--t-corpo)}
+body{background:radial-gradient(1200px 500px at 85% -10%,rgba(255,79,154,.16),transparent 60%),
+  radial-gradient(900px 420px at 0% 0%,rgba(63,227,220,.08),transparent 60%),var(--fundo);min-height:100vh}
+a{color:var(--ok)}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ok);outline-offset:2px}
+h1,h2,h3{font-family:var(--t-display);margin:0;line-height:1.15}
+h2{font-size:1.15rem;font-weight:700;margin-bottom:.75rem}
+.apagado{color:var(--apagado)}.peq{font-size:.875rem}
+
+/* ---------- topo ---------- */
+.topo{position:sticky;top:0;z-index:5;background:rgba(21,18,46,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--linha)}
+.topo-in{max-width:1240px;margin:0 auto;padding:.75rem 1.25rem;display:flex;flex-wrap:wrap;gap:.75rem 1.25rem;align-items:center}
+.marca{display:flex;align-items:center;gap:.6rem;margin-right:auto}
+.marca img{width:36px;height:36px;border-radius:50%}
+.marca h1{font-size:1.25rem;font-weight:800;letter-spacing:-.01em}
+.vivo{display:inline-flex;align-items:center;gap:.4rem;font-size:.875rem;color:var(--apagado)}
+.vivo i{width:9px;height:9px;border-radius:50%;background:var(--erro)}
+.vivo.on i{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.chave{display:inline-flex;align-items:center;gap:.5rem;cursor:pointer;user-select:none;font-size:.9rem;padding:.35rem .25rem}
+.chave input{appearance:none;width:42px;height:24px;border-radius:12px;background:var(--linha);position:relative;cursor:pointer;transition:background .2s}
+.chave input::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:var(--apagado);transition:left .2s,background .2s}
+.chave input:checked{background:rgba(63,227,220,.35)}
+.chave input:checked::after{left:21px;background:var(--ok)}
+.btn{border:1px solid var(--linha);background:var(--painel2);padding:.45rem .9rem;border-radius:var(--r-peq);cursor:pointer;font-weight:700;font-size:.9rem}
+.btn:hover{border-color:var(--apagado)}
+.btn.forte{background:var(--acao);border-color:var(--acao);color:#1b0b16}
+.btn.forte:hover{filter:brightness(1.08)}
+.btn.perigo{color:var(--erro)}
+.btn.confirmar{background:var(--erro);border-color:var(--erro);color:#1b0b16}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* ---------- abas ---------- */
+nav.abas{max-width:1240px;margin:0 auto;padding:0 1.25rem;display:flex;gap:.25rem;overflow-x:auto}
+nav.abas button{background:none;border:0;border-bottom:3px solid transparent;padding:.7rem .8rem;color:var(--apagado);cursor:pointer;font-weight:700;white-space:nowrap}
+nav.abas button.on{color:var(--texto);border-bottom-color:var(--acao)}
+nav.abas .badge{display:inline-block;min-width:1.3em;padding:0 .35em;margin-left:.3em;border-radius:1em;background:var(--acao);color:#1b0b16;font-size:.75rem;text-align:center}
+main{max-width:1240px;margin:0 auto;padding:1.5rem 1.25rem 4rem}
+.aba{display:none}.aba.on{display:block}
+
+/* ---------- esteira (linha de produção) ---------- */
+.esteira{background:var(--painel);border:1px solid var(--linha);border-radius:var(--r-med);padding:1.25rem 1.25rem 1rem;margin-bottom:1.25rem}
+.esteira-topo{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;align-items:baseline;margin-bottom:1rem}
+.esteira-topo h2{margin:0;font-size:1.6rem;font-weight:800}
+.trilho{display:grid;grid-template-columns:repeat(11,1fr);position:relative;gap:0}
+.trilho::before{content:"";position:absolute;left:4.5%;right:4.5%;top:17px;height:2px;background:var(--linha)}
+.posto{position:relative;text-align:center;font-size:.78rem;color:var(--apagado);padding:0 2px}
+.posto b{display:grid;place-items:center;width:36px;height:36px;margin:0 auto .4rem;border-radius:50%;background:var(--fundo);border:2px solid var(--linha);font-family:var(--t-display);font-size:.9rem;position:relative;z-index:1}
+.posto.feito b{border-color:rgba(63,227,220,.5);color:var(--ok)}
+.posto.agora{color:var(--texto);font-weight:700}
+.posto.agora b{background:var(--acao);border-color:var(--acao);color:#1b0b16;animation:pulso 1.8s ease-in-out infinite}
+@keyframes pulso{0%,100%{box-shadow:0 0 0 0 rgba(255,79,154,.55)}50%{box-shadow:0 0 0 10px rgba(255,79,154,0)}}
+@media (prefers-reduced-motion:reduce){.posto.agora b{animation:none}}
+.detalhe{margin-top:1rem;padding:.7rem .9rem;background:var(--fundo);border-radius:var(--r-peq);font-size:.92rem;color:var(--apagado);overflow-wrap:anywhere}
+.detalhe strong{color:var(--texto)}
+@media (max-width:760px){
+  .topo{position:relative}
+  .trilho{grid-template-columns:repeat(4,1fr);row-gap:.9rem}.trilho::before{display:none}
+}
+
+/* ---------- blocos ---------- */
+.grade{display:grid;grid-template-columns:1.15fr 1fr;gap:1.25rem}
+@media (max-width:900px){.grade{grid-template-columns:1fr}}
+.pilha{display:flex;flex-direction:column;gap:1.25rem}
+.bloco{background:var(--painel);border:1px solid var(--linha);border-radius:var(--r-med);padding:1.1rem 1.2rem}
+.proximo{border-color:rgba(255,79,154,.45)}
+.proximo .quando{font-family:var(--t-display);font-size:2rem;font-weight:800;line-height:1}
+.proximo .titulo{margin:.5rem 0 .9rem;font-size:1.05rem}
+.linha-acoes{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center}
+.numeros{display:grid;grid-template-columns:repeat(4,1fr);gap:.75rem}
+.num{background:var(--painel);border:1px solid var(--linha);border-radius:var(--r-med);padding:.8rem 1rem}
+.num b{display:block;font-family:var(--t-display);font-size:1.6rem;font-weight:800}
+.num span{font-size:.85rem;color:var(--apagado)}
+@media (max-width:600px){.numeros{grid-template-columns:repeat(2,1fr)}}
+.checks{display:flex;flex-direction:column}
+.chk{display:grid;grid-template-columns:12px 140px 1fr;gap:.7rem;padding:.6rem 0;border-top:1px solid var(--linha);font-size:.92rem}
+.chk:first-child{border-top:0}
+.chk i{width:10px;height:10px;border-radius:50%;margin-top:.4rem;background:var(--ok)}
+.chk i.aviso{background:var(--aviso)}.chk i.erro{background:var(--erro)}
+.chk .dica{color:var(--apagado);font-size:.85rem}
+@media (max-width:520px){.chk{grid-template-columns:12px 1fr}.chk>div{grid-column:2}}
+.dia{position:relative;height:46px;margin:.5rem 0 .25rem;border-radius:var(--r-peq);background:var(--fundo)}
+.dia .post{position:absolute;top:8px;width:30px;height:30px;margin-left:-15px;border-radius:50%;display:grid;place-items:center;font-size:.8rem;font-weight:700}
+.dia .post.feito{background:var(--ok);color:#06231f}
+.dia .post.plano{border:2px dashed var(--acao);color:var(--acao)}
+.dia .agora{position:absolute;top:0;bottom:0;width:2px;background:var(--aviso)}
+
+input[type=text],input[type=number],textarea,select{width:100%;background:var(--fundo);border:1px solid var(--linha);border-radius:var(--r-peq);padding:.55rem .7rem}
+textarea{min-height:110px;resize:vertical}
+label.campo{display:block;font-size:.9rem;margin-bottom:.8rem}
+label.campo span{display:block;margin-bottom:.3rem;font-weight:700}
+label.campo small{display:block;color:var(--apagado);margin-top:.25rem}
+.lista-simples{list-style:none;margin:.75rem 0 0;padding:0;font-size:.9rem}
+.lista-simples li{padding:.45rem 0;border-top:1px solid var(--linha);overflow-wrap:anywhere}
+
+/* ---------- fila ---------- */
+.cortes{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1.25rem}
+.corte{background:var(--painel);border:1px solid var(--linha);border-radius:var(--r-med);overflow:hidden;display:flex;flex-direction:column}
+.corte.revisao{border-color:var(--aviso)}
+.corte video{width:100%;aspect-ratio:9/16;max-height:420px;background:#000;object-fit:contain}
+.corte .corpo{padding:.9rem 1rem 1rem;display:flex;flex-direction:column;gap:.55rem;flex:1}
+.corte .meta{display:flex;flex-wrap:wrap;gap:.35rem}
+.etq{font-size:.78rem;padding:.12rem .5rem;border-radius:1em;background:var(--painel2);color:var(--apagado)}
+.etq.nota{color:var(--ok)}.etq.alerta{color:var(--aviso)}
+.corte input.titulo{font-family:var(--t-display);font-weight:700}
+.corte textarea{min-height:90px;font-size:.88rem}
+.corte .linha-acoes{margin-top:auto}
+
+/* ---------- resultados ---------- */
+.barras{display:flex;flex-direction:column;gap:.45rem}
+.barra{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:.6rem;align-items:center;font-size:.88rem}
+.barra .trilha{position:relative;height:26px;background:var(--fundo);border-radius:6px;overflow:hidden}
+.barra .enche{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,rgba(255,79,154,.55),rgba(255,79,154,.25))}
+.barra .rot{position:relative;padding:0 .6rem;line-height:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra .val{text-align:right;font-weight:700}
+.serie{padding:.6rem 0;border-top:1px solid var(--linha)}
+.serie:first-child{border-top:0}
+.partes{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.35rem}
+.parte{font-size:.82rem;padding:.2rem .55rem;border-radius:var(--r-peq);background:var(--fundo);text-decoration:none;color:var(--texto)}
+.parte.boa{outline:1px solid var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+th,td{text-align:left;padding:.55rem .5rem;border-top:1px solid var(--linha);vertical-align:top}
+th{color:var(--apagado);font-weight:700;border-top:0}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.rolagem{overflow-x:auto}
+
+/* ---------- assuntos ---------- */
+.tema{display:grid;grid-template-columns:auto 1fr auto;gap:.9rem;align-items:center;padding:.7rem 0;border-top:1px solid var(--linha)}
+.tema:first-child{border-top:0}
+.tema.off .nome{color:var(--apagado)}
+.tema .nome{font-weight:700;overflow-wrap:anywhere}
+.tema .info{font-size:.82rem;color:var(--apagado)}
+.tema .media{font-family:var(--t-display);font-weight:800;text-align:right;min-width:3.5rem}
+
+/* ---------- registro ---------- */
+.filtros{display:flex;flex-wrap:wrap;gap:.4rem;margin-bottom:1rem}
+.filtros button{border:1px solid var(--linha);background:none;border-radius:1em;padding:.25rem .75rem;cursor:pointer;color:var(--apagado);font-size:.85rem}
+.filtros button.on{background:var(--painel2);color:var(--texto);border-color:var(--apagado)}
+.evento{display:grid;grid-template-columns:86px 1fr;gap:.7rem;padding:.4rem 0;border-top:1px solid rgba(50,44,94,.6);font-size:.88rem}
+.evento .t{color:var(--apagado);font-variant-numeric:tabular-nums}
+.evento.post .m{color:var(--ok)}.evento.corte .m{color:var(--texto);font-weight:700}
+.evento.erro .m{color:var(--erro)}.evento.aviso .m{color:var(--aviso)}.evento.detalhe .m{color:var(--apagado)}
+
+/* ---------- configurações ---------- */
+.grupos{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1.25rem}
+.salvar{position:sticky;bottom:1rem;margin-top:1.25rem;display:flex;gap:.75rem;align-items:center;justify-content:flex-end;background:var(--painel2);border:1px solid var(--linha);border-radius:var(--r-med);padding:.7rem 1rem}
+.mudado{outline:1px solid var(--acao)}
+
+.vazio{color:var(--apagado);padding:1.5rem 0;text-align:center}
+#aviso{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%) translateY(200%);visibility:hidden;background:var(--texto);color:var(--fundo);padding:.7rem 1.1rem;border-radius:var(--r-peq);font-weight:700;transition:transform .25s;z-index:10;max-width:90vw}
+#aviso.on{transform:translateX(-50%) translateY(0);visibility:visible}
+#aviso.erro{background:var(--erro)}
+</style>
+</head>
+<body>
+<header class="topo">
+  <div class="topo-in">
+    <div class="marca"><img src="/logo" alt=""><div><h1>Mb Take</h1><span class="vivo" id="vivo"><i></i><span>conectando…</span></span></div></div>
+    <label class="chave" title="Buscar vídeos e fazer cortes novos"><input type="checkbox" id="sw-producao"> Produzir</label>
+    <label class="chave" title="Postar os cortes da fila no TikTok"><input type="checkbox" id="sw-postagem"> Postar</label>
+    <label class="chave" title="Nenhum corte vai ao ar sem você aprovar na Fila"><input type="checkbox" id="sw-aprovacao"> Aprovar antes</label>
+    <button class="btn forte" id="bt-postar">Postar agora</button>
+    <button class="btn" id="bt-reiniciar" data-confirma="Reiniciar mesmo?">Reiniciar agente</button>
+  </div>
+  <nav class="abas" id="abas">
+    <button data-aba="agora" class="on">Agora</button>
+    <button data-aba="fila">Fila <span class="badge" id="b-fila" hidden></span></button>
+    <button data-aba="resultados">Resultados</button>
+    <button data-aba="assuntos">Assuntos</button>
+    <button data-aba="ias">IAs</button>
+    <button data-aba="config">Configurações</button>
+    <button data-aba="registro">Registro</button>
+  </nav>
+</header>
+
+<main>
+  <!-- AGORA -->
+  <section class="aba on" id="a-agora">
+    <div class="esteira">
+      <div class="esteira-topo"><h2 id="etapa-nome">…</h2><span class="apagado peq" id="etapa-desde"></span></div>
+      <div class="trilho" id="trilho"></div>
+      <div class="detalhe" id="etapa-detalhe"></div>
+    </div>
+    <div class="numeros" id="numeros" style="margin-bottom:1.25rem"></div>
+    <div class="grade">
+      <div class="pilha">
+        <div class="bloco proximo" id="proximo"></div>
+        <div class="bloco"><h2>Hoje</h2><div class="dia" id="dia"></div><p class="apagado peq" id="dia-texto"></p></div>
+      </div>
+      <div class="pilha">
+        <div class="bloco"><h2>Saúde</h2><div class="checks" id="saude"></div></div>
+        <div class="bloco">
+          <h2>Pedir um corte</h2>
+          <form id="f-cortar">
+            <label class="campo"><span>Link do YouTube ou o que buscar</span><input type="text" id="c-url" placeholder="https://youtube.com/watch?v=… ou: GTA 6 bug do helicóptero"></label>
+            <div class="linha-acoes"><input type="text" id="c-ini" placeholder="início (s)" style="width:8rem" inputmode="decimal"><input type="text" id="c-fim" placeholder="fim (s)" style="width:8rem" inputmode="decimal"><button class="btn forte">Pedir corte</button></div>
+          </form>
+          <ul class="lista-simples" id="pedidos"></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FILA -->
+  <section class="aba" id="a-fila">
+    <div class="linha-acoes" style="justify-content:space-between;margin-bottom:1rem">
+      <p class="apagado" id="fila-resumo" style="margin:0"></p>
+      <button class="btn" id="bt-aprovar-todos" hidden>Aprovar todos</button>
+    </div>
+    <div class="cortes" id="fila"></div>
+  </section>
+
+  <!-- RESULTADOS -->
+  <section class="aba" id="a-resultados">
+    <div class="numeros" id="res-total" style="margin-bottom:1.25rem"></div>
+    <div class="grade">
+      <div class="pilha">
+        <div class="bloco"><h2>Média de views por tema</h2><div class="barras" id="res-tema"></div></div>
+        <div class="bloco"><h2>Por horário do post</h2><div class="barras" id="res-hora"></div></div>
+      </div>
+      <div class="pilha">
+        <div class="bloco"><h2>Por IA que escolheu o corte</h2><div class="barras" id="res-ia"></div><p class="apagado peq" style="margin:.6rem 0 0">Registrado a partir de 01/12. Posts antigos aparecem como "sem registro".</p></div>
+        <div class="bloco"><h2>Séries</h2><div id="res-series"></div></div>
+      </div>
+    </div>
+    <div class="bloco" style="margin-top:1.25rem"><h2>Últimos posts</h2><div class="rolagem"><table id="res-posts"></table></div></div>
+  </section>
+
+  <!-- ASSUNTOS -->
+  <section class="aba" id="a-assuntos">
+    <div class="grade">
+      <div class="bloco"><h2>Temas</h2><div id="temas"></div></div>
+      <div class="pilha">
+        <div class="bloco">
+          <h2>Adicionar tema</h2>
+          <form id="f-tema" class="linha-acoes"><input type="text" id="t-nome" placeholder="ex.: GTA 6 bug de física" style="flex:1"><button class="btn forte">Adicionar</button></form>
+        </div>
+        <div class="bloco">
+          <h2>Nichos do canal</h2>
+          <p class="apagado peq" id="foco-texto"></p>
+          <button class="btn" id="bt-foco" data-confirma="Desligar mesmo?">Desligar temas fora dos nichos</button>
+        </div>
+        <div class="bloco"><h2>Como o agente decide</h2><p class="apagado peq" style="margin:0">Tema com média alta ganha subtemas parecidos. Tema que fica bem abaixo da mediana depois de alguns posts medidos é desligado sozinho. Tema sem vídeo bom no YouTube descansa 12 h. Você pode ligar e desligar qualquer um aqui.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- IAS -->
+  <section class="aba" id="a-ias">
+    <div class="grade">
+      <div class="bloco"><h2>Cota de hoje</h2><div class="checks" id="ias"></div></div>
+      <div class="pilha">
+        <div class="bloco"><h2>Provedores</h2><ul class="lista-simples" id="provs"></ul></div>
+        <div class="bloco"><h2>Como funciona</h2><p class="apagado peq" style="margin:0">Modelos marcados com ★ são fortes: só eles escolhem e revisam cortes. Quando todos os fortes chegam no limite, a produção espera a cota voltar e a fila continua postando. Para pôr uma chave nova, abra o arquivo .env da pasta do agente no Bloco de Notas, cole depois do sinal de igual e reinicie o agente.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONFIGURAÇÕES -->
+  <section class="aba" id="a-config">
+    <p class="apagado" style="margin-top:0">Mudanças valem a partir do próximo ciclo do agente (até 1 minuto). A versão anterior fica guardada em tmp\config.anterior.yaml.</p>
+    <form id="f-config"><div class="grupos" id="config"></div>
+      <div class="salvar"><span class="apagado peq" id="config-status">Nada alterado</span><button type="button" class="btn" id="bt-desfazer" disabled>Desfazer</button><button class="btn forte" id="bt-salvar" disabled>Salvar</button></div>
+    </form>
+  </section>
+
+  <!-- REGISTRO -->
+  <section class="aba" id="a-registro">
+    <div class="filtros" id="filtros"></div>
+    <div class="bloco" id="eventos"></div>
+  </section>
+</main>
+<div id="aviso" role="status" aria-live="polite"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>Number(n||0).toLocaleString('pt-BR');
+const hora=ts=>ts?new Date(ts*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+const k=new URLSearchParams(location.search).get('k');
+const api=p=>k?p+(p.includes('?')?'&':'?')+'k='+k:p;
+async function get(p){const r=await fetch(api(p));if(!r.ok)throw new Error(p);return r.json()}
+async function acao(d){
+  const r=await fetch(api('/api/acao'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)}).then(r=>r.json()).catch(()=>({ok:false,erro:'Sem conexão com o painel'}));
+  aviso(r.ok?(r.msg||'Feito'):r.erro,!r.ok);return r;
+}
+let tAviso;function aviso(t,erro){const a=$('aviso');a.textContent=t;a.className='on'+(erro?' erro':'');clearTimeout(tAviso);tAviso=setTimeout(()=>a.className='',3500)}
+function quando(ts){
+  if(!ts)return '—';const d=new Date(ts*1000),h=new Date();
+  const dia=d.toDateString()===h.toDateString()?'hoje':(d-h<2*864e5?'amanhã':d.toLocaleDateString('pt-BR'));
+  return `${dia}, ${hora(ts)}`;
+}
+// botão com segunda confirmação (ações que não dá para desfazer)
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-confirma]');if(!b)return;
+  if(!b.dataset.armado){e.stopImmediatePropagation();e.preventDefault();b.dataset.orig=b.textContent;b.textContent=b.dataset.confirma;b.classList.add('confirmar');b.dataset.armado=1;
+    setTimeout(()=>{if(b.dataset.armado){delete b.dataset.armado;b.textContent=b.dataset.orig;b.classList.remove('confirmar')}},4000)}
+  else{delete b.dataset.armado;b.textContent=b.dataset.orig;b.classList.remove('confirmar')}
+},true);
+
+/* ---------- abas ---------- */
+let aba='agora';
+$('abas').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  aba=b.dataset.aba;document.querySelectorAll('#abas button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.aba').forEach(s=>s.classList.toggle('on',s.id==='a-'+aba));carregar();history.replaceState(null,'','#'+aba)});
+function abaDoEndereco(){const b=document.querySelector(`#abas [data-aba="${location.hash.slice(1)}"]`);if(b&&b.dataset.aba!==aba)b.click()}
+window.addEventListener('hashchange',abaDoEndereco);abaDoEndereco();
+
+/* ---------- topo + agora ---------- */
+let R=null;
+async function resumo(){
+  R=await get('/api/resumo');
+  const v=$('vivo');v.className='vivo'+(R.vivo?' on':'');v.querySelector('span').textContent=R.vivo?'agente rodando':'agente parado';
+  $('sw-producao').checked=R.producao;$('sw-postagem').checked=R.postagem;$('sw-aprovacao').checked=R.aprovacao_manual;
+  const n=R.numeros,pend=n.revisao;$('b-fila').hidden=!pend;$('b-fila').textContent=pend;
+  // esteira
+  const e=R.etapa,idx=R.etapas.findIndex(x=>x.id===e.etapa);
+  $('etapa-nome').textContent=e.nome;$('etapa-desde').textContent=e.desde?`desde ${hora(e.desde)}`:'';
+  $('trilho').innerHTML=R.etapas.map((x,i)=>`<div class="posto ${i===idx?'agora':(idx>=0&&i<idx?'feito':'')}"><b>${i+1}</b>${esc(x.nome)}</div>`).join('');
+  $('etapa-detalhe').innerHTML=e.detalhe?`<strong>Última linha:</strong> ${esc(e.detalhe)}`:'Sem atividade recente no registro.';
+  $('numeros').innerHTML=[[n.fila,'cortes na fila'],[`${n.hoje}/${n.max_dia}`,'posts hoje'],[fmt(n.postados),'posts no total'],[fmt(n.media_views),'views em média']]
+    .map(([a,b])=>`<div class="num"><b>${a}</b><span>${b}</span></div>`).join('');
+  const p=R.proximo_post;
+  $('proximo').innerHTML=`<h2>Próximo post</h2><div class="quando">${p.quando?quando(p.quando):'Postagem desligada'}</div>
+    <p class="titulo">${p.corte?esc(p.corte.titulo):esc(p.motivo||'Fila vazia')}</p>
+    ${p.motivo&&p.corte?`<p class="apagado peq">${esc(p.motivo)}</p>`:''}
+    <div class="linha-acoes"><button class="btn forte" onclick="postarAgora()">Postar agora</button><button class="btn" onclick="irPara('fila')">Ver fila</button></div>`;
+}
+async function agora(){
+  const [h,s,ped]=await Promise.all([get('/api/hoje'),get('/api/saude'),get('/api/pedidos')]);
+  const ini=h.inicio,fim=h.fim,pos=ts=>{const d=new Date(ts*1000);return Math.max(0,Math.min(100,((d.getHours()+d.getMinutes()/60)-ini)/(fim-ini)*100))};
+  let html=h.posts.map((p,i)=>`<div class="post feito" style="left:${pos(p.postado)}%" title="${esc(p.titulo)}">${i+1}</div>`).join('');
+  if(R&&R.proximo_post.quando&&new Date(R.proximo_post.quando*1000).toDateString()===new Date().toDateString())
+    html+=`<div class="post plano" style="left:${pos(R.proximo_post.quando)}%" title="próximo">${h.posts.length+1}</div>`;
+  html+=`<div class="agora" style="left:${pos(Date.now()/1000)}%"></div>`;$('dia').innerHTML=html;
+  $('dia-texto').textContent=`${h.posts.length} de ${h.max} posts. Janela de ${ini}h às ${fim}h.`;
+  $('saude').innerHTML=s.map(c=>`<div class="chk"><i class="${c.nivel}"></i><b>${esc(c.nome)}</b><div>${esc(c.texto)}${c.dica?`<div class="dica">${esc(c.dica)}</div>`:''}</div></div>`).join('');
+  $('pedidos').innerHTML=ped.slice(0,5).map(p=>`<li><b>${esc(p.status)}</b> ${esc(p.url)}${p.msg?` <span class="apagado">${esc(p.msg)}</span>`:''}</li>`).join('');
+}
+$('sw-producao').onchange=e=>acao({acao:'producao',ligado:e.target.checked}).then(resumo);
+$('sw-postagem').onchange=e=>acao({acao:'postagem',ligado:e.target.checked}).then(resumo);
+$('sw-aprovacao').onchange=e=>acao({acao:'config',mudancas:{'tiktok.aprovacao_manual':e.target.checked}}).then(resumo);
+async function postarAgora(id){await acao({acao:'postar_agora',id});resumo()}
+$('bt-postar').onclick=()=>postarAgora();
+$('bt-reiniciar').onclick=()=>acao({acao:'reiniciar'});
+$('f-cortar').onsubmit=async e=>{e.preventDefault();const r=await acao({acao:'cortar_link',url:$('c-url').value,inicio:$('c-ini').value,fim:$('c-fim').value});
+  if(r.ok){$('c-url').value=$('c-ini').value=$('c-fim').value='';agora()}};
+function irPara(a){document.querySelector(`#abas [data-aba="${a}"]`).click()}
+
+/* ---------- fila ---------- */
+async function fila(){
+  const f=await get('/api/fila'),rev=f.filter(c=>c.status==='revisao').length;
+  $('fila-resumo').textContent=f.length?`${f.length} corte(s) prontos${rev?`, ${rev} esperando sua aprovação`:''}. O de cima posta primeiro.`:'';
+  $('bt-aprovar-todos').hidden=!rev;
+  $('fila').innerHTML=f.length?f.map(c=>`<article class="corte ${c.status}" data-id="${c.id}">
+    <video src="${api('/video?id='+c.id)}" preload="none" controls playsinline></video>
+    <div class="corpo">
+      <div class="meta"><span class="etq nota">nota ${c.nota>=99?'prioridade':Number(c.nota).toFixed(1)}</span>${c.status==='revisao'?'<span class="etq alerta">esperando aprovação</span>':''}${c.parte?`<span class="etq">parte ${c.parte}</span>`:''}<span class="etq">${esc(c.tema)}</span>${c.ia&&c.ia.escolha?`<span class="etq" title="IA que escolheu">${esc(c.ia.escolha)}</span>`:''}</div>
+      <input type="text" class="titulo" value="${esc(c.titulo)}" aria-label="Título">
+      <textarea aria-label="Legenda do post">${esc(c.legenda)}</textarea>
+      ${c.erro?`<p class="peq" style="color:var(--erro);margin:0">${esc(c.erro)}</p>`:''}
+      <div class="linha-acoes">
+        ${c.status==='revisao'?`<button class="btn forte" data-a="aprovar">Aprovar</button>`:''}
+        <button class="btn" data-a="salvar">Salvar texto</button>
+        <button class="btn" data-a="priorizar">Primeiro da fila</button>
+        <button class="btn" data-a="postar">Postar agora</button>
+        ${c.serie&&(c.parte||1)===1?`<button class="btn" data-a="gerar_partes" title="Faz a Parte 2 e a 3 agora, sem esperar as curtidas">Fazer partes 2 e 3</button>`:''}
+        <button class="btn perigo" data-a="descartar" data-confirma="Descartar mesmo?">Descartar</button>
+      </div></div></article>`).join(''):'<p class="vazio">Fila vazia. Com a produção ligada, o agente faz cortes novos sozinho.</p>';
+}
+$('fila').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;const card=b.closest('.corte'),id=+card.dataset.id,a=b.dataset.a;
+  if(a==='salvar')await acao({acao:'editar',id,titulo:card.querySelector('.titulo').value,legenda:card.querySelector('textarea').value});
+  else if(a==='postar')await postarAgora(id);
+  else await acao({acao:a,id});
+  if(a!=='salvar'){fila();resumo()}
+});
+$('bt-aprovar-todos').onclick=async()=>{await acao({acao:'aprovar_todos'});fila();resumo()};
+
+/* ---------- resultados ---------- */
+function barras(lista,rot,val,sufixo=''){
+  if(!lista.length)return '<p class="vazio">Ainda sem views medidas.</p>';
+  const mx=Math.max(...lista.map(val))||1;
+  return lista.map(x=>`<div class="barra"><div class="trilha"><div class="enche" style="width:${val(x)/mx*100}%"></div><div class="rot">${rot(x)}</div></div><div class="val">${fmt(val(x))}${sufixo}</div></div>`).join('');
+}
+async function resultados(){
+  const [r,p]=await Promise.all([get('/api/resultados'),get('/api/postados')]),t=r.total;
+  $('res-total').innerHTML=[[fmt(t.views),'views somadas'],[fmt(t.media),'média por post'],[fmt(t.melhor),'melhor post'],[`${t.acima_250}/${t.posts}`,'passaram de 250']]
+    .map(([a,b])=>`<div class="num"><b>${a}</b><span>${b}</span></div>`).join('');
+  $('res-tema').innerHTML=barras(r.por_tema.slice(0,12),x=>`${esc(x.tema)} <span class="apagado">(${x.posts})</span>`,x=>x.media);
+  $('res-hora').innerHTML=barras(r.por_hora,x=>`${x.hora}h <span class="apagado">(${x.posts})</span>`,x=>x.media);
+  $('res-ia').innerHTML=barras(r.por_ia,x=>`${esc(x.modelo)} <span class="apagado">(${x.posts})</span>`,x=>Math.round(x.media));
+  $('res-series').innerHTML=r.series.length?r.series.map(s=>`<div class="serie"><b>${esc(s.titulo)}</b><div class="partes">${s.partes.map(x=>`<a class="parte ${(x.views||0)>=250?'boa':''}" ${x.link?`href="${esc(x.link)}" target="_blank" rel="noopener"`:''}>Parte ${x.parte}: ${x.views==null?'medindo':fmt(x.views)+' views'}</a>`).join('')}</div></div>`).join(''):'<p class="vazio">Nenhuma série ainda.</p>';
+  $('res-posts').innerHTML='<tr><th>Quando</th><th>Título</th><th>Tema</th><th class="n">Views</th><th class="n">Curtidas</th></tr>'+
+    p.map(x=>`<tr><td>${new Date(x.postado*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>`:esc(x.titulo)}</td><td class="apagado">${esc(x.tema)}</td><td class="n">${x.views==null?'—':fmt(x.views)}</td><td class="n">${x.likes==null?'—':fmt(x.likes)}</td></tr>`).join('');
+}
+
+/* ---------- assuntos ---------- */
+async function assuntos(){
+  const t=await get('/api/temas'),fora=t.filter(x=>x.ativo&&!x.no_foco).length;
+  const nichos=[...new Set(t.filter(x=>x.nicho).map(x=>x.nicho))];
+  $('foco-texto').textContent=(nichos.length?`Nichos do canal: ${nichos.join(' e ')}. `:'')+(fora?`${fora} tema(s) ligados não são de nenhum nicho e nunca são escolhidos.`:'Todos os temas ligados pertencem a um nicho.');
+  $('bt-foco').hidden=!fora;
+  $('temas').innerHTML=t.map(x=>{
+    const info=[x.nicho||'fora dos nichos',x.cortes?`${x.cortes} corte(s)`:'nenhum corte',x.medidos?`${x.medidos} medido(s)`:'',
+      x.pausado_ate?`descansando até ${hora(x.pausado_ate)}`:'',!x.ativo&&x.motivo_inativo?x.motivo_inativo:''].filter(Boolean).join(', ');
+    return `<div class="tema ${x.ativo?'':'off'}"><label class="chave"><input type="checkbox" data-id="${x.id}" ${x.ativo?'checked':''} aria-label="Ligar ${esc(x.nome)}"></label>
+      <div><div class="nome">${esc(x.nome)}</div><div class="info">${esc(info)}</div></div><div class="media" title="views médias">${x.media==null?'—':fmt(x.media)}</div></div>`}).join('');
+}
+$('temas').addEventListener('change',async e=>{const i=e.target.dataset.id;if(!i)return;await acao({acao:'tema_ativo',id:+i,ligado:e.target.checked});assuntos()});
+$('f-tema').onsubmit=async e=>{e.preventDefault();const r=await acao({acao:'tema_add',nome:$('t-nome').value});if(r.ok){$('t-nome').value='';assuntos()}};
+$('bt-foco').onclick=async()=>{await acao({acao:'temas_fora_do_foco'});assuntos()};
+
+/* ---------- IAs ---------- */
+async function ias(){
+  const r=await get('/api/ias');
+  $('ias').innerHTML=r.vagas.length?r.vagas.map(v=>`<div class="chk"><i class="${v.livre?'':'aviso'}"></i><b>${v.forte?'★ ':''}${esc(v.vaga.split(':')[0])}</b><div>${esc(v.vaga.split(':').slice(1).join(':'))}: ${v.livre?'livre':`no limite até ${esc(v.volta_hora)}${v.motivo?` (${esc(v.motivo)})`:''}`}<div class="dica">${fmt(v.usos_dia)} chamadas, ${fmt(v.tokens_dia)} tokens hoje</div></div></div>`).join(''):'<p class="vazio">Nenhuma chamada de IA registrada ainda.</p>';
+  $('provs').innerHTML=r.provedores.map(p=>`<li><b>${esc(p.nome)}</b>: ${p.tem_chave?'<span style="color:var(--ok)">chave configurada</span>':'<span class="apagado">sem chave no .env (pulado)</span>'}</li>`).join('');
+}
+
+/* ---------- configurações ---------- */
+let C=null;
+async function config(){
+  if(document.querySelector('#config .mudado'))return; // não apaga o que você está editando
+  C=await get('/api/configuracoes');const grupos={};C.campos.forEach(c=>(grupos[c.grupo]=grupos[c.grupo]||[]).push(c));
+  $('config').innerHTML=Object.entries(grupos).map(([g,cs])=>`<div class="bloco"><h2>${esc(g)}</h2>${cs.map(campo).join('')}</div>`).join('');
+  marcar();
+}
+function campo(c){
+  const v=C.valores[c.chave],id='cf-'+c.chave.replace('.','-'),aj=`<small>${esc(c.ajuda)}${c.reinicio?' Precisa reiniciar o agente.':''}</small>`;
+  if(c.tipo==='bool')return `<label class="campo"><span class="chave" style="padding:0"><input type="checkbox" id="${id}" data-chave="${c.chave}" ${v?'checked':''}> ${esc(c.rotulo)}</span>${aj}</label>`;
+  if(c.tipo==='opcao')return `<label class="campo"><span>${esc(c.rotulo)}</span><select id="${id}" data-chave="${c.chave}">${c.opcoes.map(o=>`<option ${o===v?'selected':''}>${o}</option>`).join('')}</select>${aj}</label>`;
+  const num=c.tipo!=='str';
+  return `<label class="campo"><span>${esc(c.rotulo)}</span><input type="${num?'number':'text'}" id="${id}" data-chave="${c.chave}" value="${esc(v)}" ${num?`step="${c.tipo==='int'?1:'any'}" ${c.min!=null?`min="${c.min}"`:''} ${c.max!=null?`max="${c.max}"`:''}`:''}>${aj}</label>`;
+}
+function lerCampo(el){return el.type==='checkbox'?el.checked:el.value}
+function mudancas(){const m={};document.querySelectorAll('#config [data-chave]').forEach(el=>{const o=C.valores[el.dataset.chave],v=lerCampo(el);
+  const igual=el.type==='checkbox'?v===!!o:String(v)===String(o??'');el.classList.toggle('mudado',!igual);if(!igual)m[el.dataset.chave]=v});return m}
+function marcar(){const n=Object.keys(mudancas()).length;$('config-status').textContent=n?`${n} alteração(ões) não salva(s)`:'Nada alterado';$('bt-salvar').disabled=$('bt-desfazer').disabled=!n}
+$('config').addEventListener('input',marcar);$('config').addEventListener('change',marcar);
+$('bt-desfazer').onclick=()=>{document.querySelectorAll('#config .mudado').forEach(el=>el.classList.remove('mudado'));config()};
+$('f-config').onsubmit=async e=>{e.preventDefault();const r=await acao({acao:'config',mudancas:mudancas()});
+  if(r.ok){document.querySelectorAll('#config .mudado').forEach(el=>el.classList.remove('mudado'));await config();resumo()}};
+
+/* ---------- registro ---------- */
+let filtro='',importantes=false;
+function filtros(){
+  const op=[['','Tudo'],...(R?R.etapas.map(e=>[e.id,e.nome]):[]),['serie','Séries']];
+  $('filtros').innerHTML=op.map(([id,n])=>`<button data-f="${id}" class="${id===filtro?'on':''}">${esc(n)}</button>`).join('')+
+    `<button data-imp class="${importantes?'on':''}">Só o importante</button>`;
+}
+$('filtros').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-imp'))importantes=!importantes;else filtro=b.dataset.f;registro()});
+async function registro(){
+  filtros();const ev=await get(`/api/eventos?etapa=${filtro}&so_importantes=${importantes?1:0}`);
+  $('eventos').innerHTML=ev.length?ev.reverse().map(x=>`<div class="evento ${x.tipo}"><span class="t">${esc(x.t)}</span><span class="m">${esc(x.msg)}</span></div>`).join(''):'<p class="vazio">Nada nesse filtro.</p>';
+}
+
+/* ---------- ciclo ---------- */
+const POR_ABA={agora,fila,resultados,assuntos,ias,config,registro};
+async function carregar(){
+  try{await resumo();await POR_ABA[aba]()}
+  catch(e){const v=$('vivo');v.className='vivo';v.querySelector('span').textContent='painel sem conexão'}
+}
+carregar();setInterval(()=>{if(['fila','config'].includes(aba))resumo().catch(()=>{});else carregar()},20000); // fila e config: não apaga o que você edita
+</script>
+</body>
+</html>
