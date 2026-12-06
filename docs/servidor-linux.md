@@ -1,8 +1,8 @@
 # Rodar no servidor (VPS Linux)
 
-> **Estado:** os arquivos (`Dockerfile`, `docker-compose.yml`, `docker-entrypoint.sh`) foram escritos e revisados, mas
-> **nunca rodaram num Linux de verdade** (o PC de desenvolvimento é Windows, sem Docker). Espere acertar um ou dois detalhes
-> no primeiro `docker compose up`. Os testes automáticos rodam em Windows no GitHub.
+> **Estado (06/12/2026):** a imagem foi construída e testada num VPS Hostinger KVM 2 (Ubuntu 24.04, 2 vCPU, 8 GB,
+> Docker 29). Dentro dela conferi ffmpeg, Deno, Google Chrome, Xvfb, as bibliotecas Python e o catálogo de IAs.
+> **Ainda não rodou um ciclo completo no servidor** (falta enviar as chaves, os cookies e o banco de dados).
 
 ## Antes de contratar ou subir: 3 riscos reais
 1. **YouTube costuma bloquear IP de datacenter.** O `yt-dlp` pode falhar com "Sign in to confirm you're not a bot". O caminho
