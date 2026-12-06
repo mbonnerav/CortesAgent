@@ -168,7 +168,72 @@ class Dados:
                          for h, v in sorted(por_hora.items())],
             "por_ia": por_ia(medidos),
             "series": ser[:15],
+            "por_dia": self.por_dia(),
         }
+
+    def por_dia(self, dias=30):
+        """Posts medidos por dia de postagem: quantos, views somadas e média (últimos `dias`)."""
+        corte = time.time() - dias * 86400
+        acc = {}
+        for r in self.q("SELECT postado, views FROM cortes WHERE views IS NOT NULL AND postado>=?", corte):
+            d = dt.date.fromtimestamp(r["postado"]).isoformat()
+            acc.setdefault(d, []).append(r["views"])
+        return [{"dia": d, "posts": len(v), "views": sum(v), "media": round(sum(v) / len(v))}
+                for d, v in sorted(acc.items())]
+
+    # ------------------------------------------------------------ agenda, alertas, backups
+    def agenda(self, dias=5):
+        """Horários previstos dos próximos posts (mesma regra do agente) com o corte que sairia em cada um."""
+        c = self.cfg().get("tiktok") or {}
+        if not c.get("postar_automatico", True) or self.estado_db("pausar_postagem"):
+            return {"ligada": False, "slots": []}
+        ini, fim = c.get("horario_inicio", 9), c.get("horario_fim", 23)
+        por_dia, gap = c.get("max_posts_por_dia", 3), c.get("intervalo_min_entre_posts_h", 3) * 3600
+        fila = self.q("SELECT id, titulo, tema FROM cortes WHERE status='fila' ORDER BY nota DESC, criado")
+        agora = dt.datetime.now()
+        hoje0 = dt.datetime.combine(agora.date(), dt.time()).timestamp()
+        feitos = {agora.date(): self.um("SELECT COUNT(*) FROM cortes WHERE postado>=?", hoje0) or 0}
+        t = max(agora.timestamp(), (self.um("SELECT MAX(postado) FROM cortes") or 0) + gap)
+        slots = []
+        limite = agora + dt.timedelta(days=dias)
+        while len(slots) < 40:
+            d = dt.datetime.fromtimestamp(t)
+            if d > limite:
+                break
+            if d.hour < ini:
+                d = d.replace(hour=ini, minute=0, second=0)
+            if d.hour >= fim or feitos.get(d.date(), 0) >= por_dia:
+                t = dt.datetime.combine(d.date() + dt.timedelta(days=1), dt.time(ini)).timestamp()
+                continue
+            slots.append({"quando": d.timestamp(), "corte": fila[len(slots)] if len(slots) < len(fila) else None})
+            feitos[d.date()] = feitos.get(d.date(), 0) + 1
+            t = d.timestamp() + gap
+        return {"ligada": True, "slots": slots, "cortes_sem_horario": max(0, len(fila) - len(slots))}
+
+    def alertas(self):
+        """O que precisa de você agora, mais grave primeiro. Vazio = tudo certo."""
+        out = []
+        for c in self.saude():
+            if c["nivel"] != "ok":
+                out.append({"nivel": c["nivel"], "titulo": c["nome"], "texto": c["texto"], "dica": c.get("dica"),
+                            "aba": "ias" if c["id"] in ("ia", "chaves_ia") else "agora"})
+        n = {s: self.um("SELECT COUNT(*) FROM cortes WHERE status=?", s) or 0 for s in ("verificar", "falhou", "revisao")}
+        if n["verificar"]:
+            out.append({"nivel": "erro", "titulo": "Postagem sem confirmação",
+                        "texto": f"{n['verificar']} corte(s) clicaram em Publicar mas o TikTok não confirmou",
+                        "dica": "Confira o perfil e use \"foi postado\" ou \"voltar para a fila\" na aba Fila.", "aba": "fila"})
+        if n["falhou"]:
+            out.append({"nivel": "erro", "titulo": "Postagem falhou", "texto": f"{n['falhou']} corte(s) falharam 3 vezes",
+                        "dica": "Veja o motivo na aba Fila.", "aba": "fila"})
+        if n["revisao"]:
+            out.append({"nivel": "aviso", "titulo": "Esperando você", "texto": f"{n['revisao']} corte(s) para aprovar", "aba": "fila"})
+        return sorted(out, key=lambda a: a["nivel"] != "erro")
+
+    def backups(self):
+        pasta = self.base / "backups"
+        itens = sorted(pasta.glob("backup_*"), reverse=True) if pasta.exists() else []
+        return [{"nome": p.name, "quando": p.stat().st_mtime,
+                 "mb": round(sum(f.stat().st_size for f in p.glob("*")) / 1e6, 1)} for p in itens if p.is_dir()][:14]
 
     # ------------------------------------------------------------ assuntos
     def _falhas_fontes(self):

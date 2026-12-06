@@ -28,3 +28,4 @@ cookies*.txt
 # Cookies do login_tiktok.py
 cookies*.json
 .env.tmp
+backups/

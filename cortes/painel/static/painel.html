@@ -164,6 +164,20 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .salvar{position:sticky;bottom:1rem;margin-top:1.25rem;display:flex;gap:.75rem;align-items:center;justify-content:flex-end;background:var(--painel2);border:1px solid var(--linha);border-radius:var(--r-med);padding:.7rem 1rem}
 .mudado{outline:1px solid var(--acao)}
 
+/* ---------- alertas, agenda, gráfico por dia ---------- */
+#alertas{display:grid;gap:.5rem;margin-bottom:1rem}
+.alerta{display:flex;gap:.75rem;align-items:center;flex-wrap:wrap;background:var(--painel);border:1px solid var(--linha);border-left:4px solid var(--aviso);border-radius:var(--r-peq);padding:.55rem .85rem}
+.alerta.erro{border-left-color:var(--erro)}.alerta b{font-family:var(--t-display)}.alerta .dica{color:var(--apagado);font-size:.875rem;flex-basis:100%}
+.alerta .btn{margin-left:auto;padding:.25rem .7rem}
+.agenda-dia{margin:.5rem 0 .15rem;font-weight:700;color:var(--apagado);font-size:.875rem;text-transform:capitalize}
+.slot{display:flex;gap:.75rem;padding:.3rem 0;border-bottom:1px solid var(--linha)}.slot time{font-variant-numeric:tabular-nums;color:var(--ok);min-width:3rem}
+.slot.vago span{color:var(--apagado)}
+.colunas{display:flex;align-items:flex-end;gap:3px;height:140px;padding-top:.5rem}
+.col{flex:1;min-width:6px;background:var(--acao);border-radius:3px 3px 0 0;position:relative;opacity:.85}.col:hover{opacity:1}
+.col.zero{background:var(--linha);height:2px!important}
+.eixo{display:flex;justify-content:space-between;color:var(--apagado);font-size:.75rem;margin-top:.25rem}
+.busca{display:flex;gap:.5rem;align-items:center;margin-bottom:.6rem}.busca input{flex:1}
+
 .vazio{color:var(--apagado);padding:1.5rem 0;text-align:center}
 #aviso{position:fixed;left:50%;bottom:1.5rem;transform:translateX(-50%) translateY(200%);visibility:hidden;background:var(--texto);color:var(--fundo);padding:.7rem 1.1rem;border-radius:var(--r-peq);font-weight:700;transition:transform .25s;z-index:10;max-width:90vw}
 #aviso.on{transform:translateX(-50%) translateY(0);visibility:visible}
@@ -192,6 +206,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 </header>
 
 <main>
+  <div id="alertas"></div>
   <!-- AGORA -->
   <section class="aba on" id="a-agora">
     <div class="esteira">
@@ -204,6 +219,7 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
       <div class="pilha">
         <div class="bloco proximo" id="proximo"></div>
         <div class="bloco"><h2>Hoje</h2><div class="dia" id="dia"></div><p class="apagado peq" id="dia-texto"></p></div>
+        <div class="bloco"><h2>Agenda dos próximos dias</h2><div id="agenda"></div></div>
       </div>
       <div class="pilha">
         <div class="bloco"><h2>Saúde</h2><div class="checks" id="saude"></div></div>
@@ -241,7 +257,10 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
         <div class="bloco"><h2>Séries</h2><div id="res-series"></div></div>
       </div>
     </div>
-    <div class="bloco" style="margin-top:1.25rem"><h2>Últimos posts</h2><div class="rolagem"><table id="res-posts"></table></div></div>
+    <div class="bloco" style="margin-top:1.25rem"><h2>Views por dia de postagem (30 dias)</h2><div class="colunas" id="res-dia"></div><div class="eixo" id="res-dia-eixo"></div></div>
+    <div class="bloco" style="margin-top:1.25rem"><h2>Últimos posts</h2>
+      <div class="busca"><input type="text" id="busca-posts" placeholder="Buscar por título ou tema"><button class="btn" id="bt-csv">Baixar CSV</button></div>
+      <div class="rolagem"><table id="res-posts"></table></div></div>
   </section>
 
   <!-- ASSUNTOS -->
@@ -286,6 +305,9 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
   <!-- CONFIGURAÇÕES -->
   <section class="aba" id="a-config">
     <p class="apagado" style="margin-top:0">Mudanças valem a partir do próximo ciclo do agente (até 1 minuto). A versão anterior fica guardada em tmp\config.anterior.yaml.</p>
+    <div class="bloco" style="margin-bottom:1.25rem"><h2>Backup</h2>
+      <p class="apagado peq" style="margin-top:0">Copia os bancos de dados e o config.yaml para a pasta backups\ (guarda os 14 mais novos). O .env, com as chaves, fica de fora de propósito.</p>
+      <div class="linha-acoes"><button class="btn forte" id="bt-backup">Fazer backup agora</button></div><ul class="lista-simples" id="backups"></ul></div>
     <form id="f-config"><div class="grupos" id="config"></div>
       <div class="salvar"><span class="apagado peq" id="config-status">Nada alterado</span><button type="button" class="btn" id="bt-desfazer" disabled>Desfazer</button><button class="btn forte" id="bt-salvar" disabled>Salvar</button></div>
     </form>
@@ -353,7 +375,28 @@ async function resumo(){
     ${p.motivo&&p.corte?`<p class="apagado peq">${esc(p.motivo)}</p>`:''}
     <div class="linha-acoes"><button class="btn forte" onclick="postarAgora()">Postar agora</button><button class="btn" onclick="irPara('fila')">Ver fila</button></div>`;
 }
+async function alertas(){
+  const a=await get('/api/alertas');
+  $('alertas').innerHTML=a.map(x=>`<div class="alerta ${x.nivel}"><b>${esc(x.titulo)}</b><span>${esc(x.texto)}</span>${x.dica?`<span class="dica">${esc(x.dica)}</span>`:''}<button class="btn" onclick="irPara('${esc(x.aba)}')">Ver</button></div>`).join('');
+}
+async function agenda(){
+  const g=await get('/api/agenda');
+  if(!g.ligada){$('agenda').innerHTML='<p class="vazio">Postagem desligada.</p>';return}
+  let dia='',h='';
+  for(const s of g.slots){
+    const d=new Date(s.quando*1000).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+    if(d!==dia){dia=d;h+=`<div class="agenda-dia">${esc(d)}</div>`}
+    h+=`<div class="slot ${s.corte?'':'vago'}"><time>${hora(s.quando)}</time><span>${s.corte?esc(s.corte.titulo):'sem corte pronto para este horário'}</span></div>`;
+  }
+  $('agenda').innerHTML=h||'<p class="vazio">Nenhum horário previsto.</p>';
+}
+async function backups(){
+  const b=await get('/api/backups');
+  $('backups').innerHTML=b.length?b.map(x=>`<li><b>${new Date(x.quando*1000).toLocaleString('pt-BR')}</b> <span class="apagado">${x.mb} MB</span></li>`).join(''):'<li class="apagado">Nenhum backup ainda.</li>';
+}
+$('bt-backup').onclick=async()=>{await acao({acao:'backup'});backups()};
 async function agora(){
+  agenda().catch(()=>{});
   const [h,s,ped]=await Promise.all([get('/api/hoje'),get('/api/saude'),get('/api/pedidos')]);
   const ini=h.inicio,fim=h.fim,pos=ts=>{const d=new Date(ts*1000);return Math.max(0,Math.min(100,((d.getHours()+d.getMinutes()/60)-ini)/(fim-ini)*100))};
   let html=h.posts.map((p,i)=>`<div class="post feito" style="left:${pos(p.postado)}%" title="${esc(p.titulo)}">${i+1}</div>`).join('');
@@ -420,9 +463,23 @@ async function resultados(){
   $('res-hora').innerHTML=barras(r.por_hora,x=>`${x.hora}h <span class="apagado">(${x.posts})</span>`,x=>x.media);
   $('res-ia').innerHTML=barras(r.por_ia,x=>`${esc(x.modelo)} <span class="apagado">(${x.posts})</span>`,x=>Math.round(x.media));
   $('res-series').innerHTML=r.series.length?r.series.map(s=>`<div class="serie"><b>${esc(s.titulo)}</b><div class="partes">${s.partes.map(x=>`<a class="parte ${(x.views||0)>=250?'boa':''}" ${x.link?`href="${esc(x.link)}" target="_blank" rel="noopener"`:''}>Parte ${x.parte}: ${x.views==null?'medindo':fmt(x.views)+' views'}</a>`).join('')}</div></div>`).join(''):'<p class="vazio">Nenhuma série ainda.</p>';
-  $('res-posts').innerHTML='<tr><th>Quando</th><th>Título</th><th>Tema</th><th class="n">Views</th><th class="n">Curtidas</th></tr>'+
-    p.map(x=>`<tr><td>${new Date(x.postado*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>`:esc(x.titulo)}</td><td class="apagado">${esc(x.tema)}</td><td class="n">${x.views==null?'—':fmt(x.views)}</td><td class="n">${x.likes==null?'—':fmt(x.likes)}</td></tr>`).join('');
+  POSTS=p;desenharPosts();
+  const dd=r.por_dia,mxd=Math.max(1,...dd.map(x=>x.views));
+  $('res-dia').innerHTML=dd.length?dd.map(x=>`<div class="col ${x.views?'':'zero'}" style="height:${Math.max(2,x.views/mxd*100)}%" title="${x.dia}: ${fmt(x.views)} views em ${x.posts} post(s), média ${fmt(x.media)}"></div>`).join(''):'<p class="vazio">Sem views medidas nos últimos 30 dias.</p>';
+  $('res-dia-eixo').innerHTML=dd.length?`<span>${dd[0].dia.split('-').reverse().slice(0,2).join('/')}</span><span>pico: ${fmt(mxd)} views</span><span>${dd[dd.length-1].dia.split('-').reverse().slice(0,2).join('/')}</span>`:'';
 }
+let POSTS=[];
+function desenharPosts(){
+  const q=($('busca-posts').value||'').toLowerCase(),p=POSTS.filter(x=>!q||`${x.titulo} ${x.tema}`.toLowerCase().includes(q));
+  $('res-posts').innerHTML='<tr><th>Quando</th><th>Título</th><th>Tema</th><th class="n">Views</th><th class="n">Curtidas</th></tr>'+
+    p.map(x=>`<tr><td>${new Date(x.postado*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>`:esc(x.titulo)}</td><td class="apagado">${esc(x.tema)}</td><td class="n">${x.views==null?'—':fmt(x.views)}</td><td class="n">${x.likes==null?'—':fmt(x.likes)}</td></tr>`).join('')||'<tr><td class="vazio" colspan="5">Nenhum post encontrado.</td></tr>';
+}
+$('busca-posts').oninput=desenharPosts;
+$('bt-csv').onclick=()=>{
+  const cel=v=>'"'+String(v??'').replace(/"/g,'""')+'"',linhas=[['quando','titulo','tema','views','curtidas','link'].join(',')]
+    .concat(POSTS.map(x=>[new Date(x.postado*1000).toISOString(),x.titulo,x.tema,x.views,x.likes,x.link].map(cel).join(',')));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+linhas.join('\n')],{type:'text/csv;charset=utf-8'}));a.download='posts.csv';a.click();URL.revokeObjectURL(a.href);
+};
 
 /* ---------- assuntos ---------- */
 async function assuntos(){
@@ -470,6 +527,7 @@ $('chaves').addEventListener('click',async e=>{
 /* ---------- configurações ---------- */
 let C=null;
 async function config(){
+  backups().catch(()=>{});
   if(document.querySelector('#config .mudado'))return; // não apaga o que você está editando
   C=await get('/api/configuracoes');const grupos={};C.campos.forEach(c=>(grupos[c.grupo]=grupos[c.grupo]||[]).push(c));
   $('config').innerHTML=Object.entries(grupos).map(([g,cs])=>`<div class="bloco"><h2>${esc(g)}</h2>${cs.map(campo).join('')}</div>`).join('');
@@ -507,7 +565,7 @@ async function registro(){
 /* ---------- ciclo ---------- */
 const POR_ABA={agora,fila,resultados,assuntos,ias,config,registro};
 async function carregar(){
-  try{await resumo();await POR_ABA[aba]()}
+  try{await resumo();alertas().catch(()=>{});await POR_ABA[aba]()}
   catch(e){const v=$('vivo');v.className='vivo';v.querySelector('span').textContent='painel sem conexão'}
 }
 carregar();setInterval(()=>{if(['fila','config'].includes(aba))resumo().catch(()=>{});else carregar()},20000); // fila e config: não apaga o que você edita

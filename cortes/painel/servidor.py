@@ -19,7 +19,8 @@ ESTATICO = Path(__file__).resolve().parent / "static"
 ROTAS = {  # /api/<chave> -> (método de Dados, parâmetros aceitos da URL)
     "resumo": ("resumo", ()), "hoje": ("hoje", ()), "fila": ("fila", ()), "pedidos": ("pedidos", ()),
     "postados": ("postados", ()), "resultados": ("resultados", ()), "temas": ("temas", ()),
-    "ias": ("ias", ()), "saude": ("saude", ()), "configuracoes": ("configuracoes", ()),
+    "ias": ("ias", ()), "saude": ("saude", ()), "agenda": ("agenda", ()), "alertas": ("alertas", ()),
+    "backups": ("backups", ()), "configuracoes": ("configuracoes", ()),
     "eventos": ("eventos", ("etapa", "so_importantes")),
 }
 

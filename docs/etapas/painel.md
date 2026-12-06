@@ -41,3 +41,9 @@ O agente reinicia o painel sozinho quando algum arquivo de `cortes/painel/` ou o
 ## Testes
 `testes/test_painel_etapa.py` (linhas reais do log), `test_painel_config.py`, `test_painel_resultados.py`,
 `test_painel_dados.py` (contra uma cópia dos bancos reais em `testes/dados_amostra/`, que fica fora do Git).
+
+## Alertas, agenda, evolução, busca e backup
+- **Alertas** (faixa no topo de toda aba): tudo que não está "ok" na Saúde, mais cortes em `verificar`, `falhou` e `revisao`. Erros vêm antes de avisos; cada um tem botão **Ver** para a aba certa. `/api/alertas`.
+- **Agenda dos próximos dias** (aba Agora): horários previstos pela mesma regra do agente (janela, máximo por dia, intervalo) com o corte que sairia em cada um. `/api/agenda`.
+- **Views por dia** (aba Resultados, 30 dias) e **busca** nos últimos posts, com **Baixar CSV**.
+- **Backup** (aba Configurações): copia `agente.db`, `cortes.db` e `config.yaml` para `backups/` (14 mais novos). O `.env` fica de fora. `backups/` está no `.gitignore`.

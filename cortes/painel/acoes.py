@@ -206,6 +206,30 @@ class Acoes:
             raise ValueError("número da chave inválido")
         return cat, (cat.nome if i == 1 else f"{cat.nome}#{i}"), (cat.env if i == 1 else f"{cat.env}_{i}")
 
+    def a_backup(self, d):
+        """Copia os bancos para backups/backup_AAAA-MM-DD_HHMM (cópia consistente, mesmo com o agente rodando).
+        Guarda só os 14 mais novos. O .env fica de fora: ele tem as chaves."""
+        pasta = self.base / "backups" / time.strftime("backup_%Y-%m-%d_%H%M%S")
+        pasta.mkdir(parents=True)
+        n = 0
+        for nome in ("agente.db", "cortes.db"):
+            origem = self.base / "dados" / nome
+            if not origem.exists():
+                continue
+            src, dst = sqlite3.connect(origem), sqlite3.connect(pasta / nome)
+            try:
+                src.backup(dst)
+                n += 1
+            finally:
+                src.close()
+                dst.close()
+        cfg = self.base / "config.yaml"
+        if cfg.exists():
+            shutil.copy2(cfg, pasta / "config.yaml")
+        for velha in sorted((self.base / "backups").glob("backup_*"), reverse=True)[14:]:
+            shutil.rmtree(velha, ignore_errors=True)
+        return {"ok": True, "msg": f"Backup feito ({n} banco(s) + config.yaml)"}
+
     def a_chave_salvar(self, d):
         try:
             cat, prov, var = self._variavel_da_chave(d)
