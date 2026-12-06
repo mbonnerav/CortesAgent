@@ -1,7 +1,9 @@
+# yt-dlp fica sem versao de proposito: o YouTube muda toda semana e o agente avisa/atualiza (ver README).
 yt-dlp[default,curl-cffi]
-groq
-pyyaml
-requests
-tiktok-uploader
+# Os demais seguem a versao testada (faixa compativel ~=): uma atualizacao grande nao quebra a instalacao nova.
+groq~=1.7
+pyyaml~=6.0
+requests~=2.34
+tiktok-uploader~=1.2
 opencv-python-headless>=4.9,<5
-faster-whisper
+faster-whisper~=1.2

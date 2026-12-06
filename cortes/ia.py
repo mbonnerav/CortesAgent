@@ -363,7 +363,7 @@ class IA:
         Retorna dict: aprovar, nota, motivo, titulo_melhor, inicio, fim, criterios."""
         ag = self.cfg["agente"]
         d = self.cfg.get("duracao") or {}
-        dmin, dmax = d.get("MIN_SEC", 40), d.get("MAX_SEC", 180)
+        dmin, dmax = d.get("MIN_SEC", 61), d.get("MAX_SEC", 180)
         # mostra 12s antes e 15s depois para o revisor poder mover o corte
         frs = self.frases(palavras, inicio - 12, fim + 15)
         if not frs:

@@ -15,7 +15,7 @@ VAO_MAX = 15  # frases separadas por mais que isso não são "vizinhas" (outro t
 
 def limites(cfg):
     d = cfg.get("duracao") or {}
-    return (d.get("MIN_SEC", 40), d.get("ALVO_MIN", 61), d.get("ALVO_MAX", 90), d.get("MAX_SEC", 180),
+    return (d.get("MIN_SEC", 61), d.get("ALVO_MIN", 61), d.get("ALVO_MAX", 90), d.get("MAX_SEC", 180),
             d.get("NOTA_PARA_LONGO", 8))
 
 

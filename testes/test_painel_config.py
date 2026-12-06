@@ -44,7 +44,7 @@ def test_campos_existem_no_config_real():
 
 def test_valores_do_config_real():
     v = valores(yaml.safe_load(REAL))
-    assert v["tiktok.max_posts_por_dia"] == 3 and v["duracao.MIN_SEC"] == 40
+    assert v["tiktok.max_posts_por_dia"] == 3 and v["duracao.MIN_SEC"] == 61
 
 
 def test_aplicar_valida_e_converte():

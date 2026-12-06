@@ -71,6 +71,7 @@ Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
 
 - [Serviço de IA (rodízio)](etapas/servico-llm.md) — níveis, o que acontece em cada erro, onde ver a cota
 - [Porta única de IA e rodízio gratuito](etapas/porta-unica-ia.md) — provedores, chaves, como usar a porta
+- [Operação contínua: avisos, vigia, backup](etapas/operacao-continua.md)
 - [Painel](etapas/painel.md) — abas, ações, como acrescentar uma tela ou um campo
 
 ## Testes

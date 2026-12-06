@@ -19,7 +19,9 @@ from cortes import config, fontes, temas, render, postar, publicacao, duracao, s
 from cortes.ia import IA
 from cortes.legenda import montar_descricao
 from cortes.servicos.llm import IAEsgotada
-from cortes.servicos import saude as saude_ia
+from cortes.servicos import saude as saude_ia, avisos
+from cortes.painel.acoes import Acoes
+from cortes.painel.dados import Dados
 
 PASTAS = {k: BASE / k for k in ("trabalho", "prontos", "postados", "logs", "dados")}
 for p in PASTAS.values():
@@ -50,6 +52,21 @@ def carregar_cfg():
 def cortes_db():
     """dados/cortes.db: URL da fonte + timestamps de cada post (para a Parte 2/3)."""
     return serie.CortesDB(PASTAS["dados"] / "cortes.db")
+
+
+def avisar_e_guardar(db, cfg):
+    """Backup diário dos bancos e aviso no celular dos erros do painel (só se NTFY_TOPIC estiver no .env)."""
+    if a_cada(db, "ult_backup", 24):
+        try:
+            Acoes(BASE).a_backup({})
+        except Exception as e:
+            log.warning("Backup automático falhou: %s", e)
+    topico = config.chaves_do_ambiente(BASE).get("NTFY_TOPIC", "")
+    if topico and a_cada(db, "ult_avisos", 0.25):
+        try:
+            avisos.avisar_alertas(avisos.Avisador(db, topico), Dados(BASE).alertas())
+        except Exception as e:
+            log.warning("Aviso no celular falhou: %s", e)
 
 
 def a_cada(db, chave, horas):
@@ -780,6 +797,7 @@ def main():
                     saude_ia.verificar_todas(ia.llm, db)
                 except Exception as e:
                     log.warning("Não consegui conferir as chaves de IA: %s", e)
+            avisar_e_guardar(db, cfg)
             processar_pedidos(db)
             rodar_avaliacao()
             postar_proximo(db, cfg)

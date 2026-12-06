@@ -92,7 +92,7 @@ agente:
 
 # 5b) Duração do vídeo FINAL (já sem os silêncios), em segundos
 duracao:
-  MIN_SEC: 40        # abaixo disso o corte NUNCA é postado
+  MIN_SEC: 61        # abaixo disso o corte NUNCA é postado (dados de 06/12: <45 s = 138 views em média, 61 s+ = ~325)
   ALVO_MIN: 61       # curto demais? junta frases vizinhas até passar disso
   ALVO_MAX: 90       # duração ideal: ALVO_MIN a ALVO_MAX
   MAX_SEC: 180       # teto absoluto (só quando o trecho segura bem)

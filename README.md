@@ -65,6 +65,8 @@ Outra forma de entrar no TikTok: `login_tiktok.bat`.
 | `testar.bat` | roda **um ciclo real** (pode postar) |
 | `cortar_video.bat "link"` | corta um vídeo específico |
 | `atualizar.bat` | atualiza yt-dlp e bibliotecas |
+| `instalar_autostart.bat` | roda uma vez: o agente abre sozinho ao entrar no Windows e um vigia confere a cada 10 min se ele está vivo |
+| `python ativar_avisos.py` | liga os avisos no celular (app ntfy, grátis): erro de postagem, chave recusada, agente parado |
 
 ## Tecnologias
 
