@@ -51,5 +51,5 @@ nvidia:
   env: NVIDIA_API_KEY
   link_chave: "https://build.nvidia.com/"
   verificado_em: "2026-12-06"
-  max_modelos: 4
-  aviso: "O site diz 'inferência grátis', mas limites e termos não estão publicados nas páginas conferidas. Lista de modelos pelo endpoint /models não confirmada."
+  max_modelos: 16
+  aviso: "Catálogo build.nvidia.com marca ~93 modelos como 'ponto de extremidade gratuito' (conferido em 06/12/2026). Limites por minuto/dia e termos não estão publicados: o agente aprende o limite pelas respostas 429. Uso de teste/desenvolvimento, confira os termos antes de uso comercial."

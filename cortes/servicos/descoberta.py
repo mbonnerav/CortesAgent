@@ -12,7 +12,8 @@ import requests
 from cortes.servicos.catalogo import Provedor
 
 NAO_E_CHAT = re.compile(r"whisper|guard|safeguard|tts|embed|vision|audio|image|moderation|rerank|orpheus|"
-                        r"distil|transcri|speech", re.I)
+                        r"distil|transcri|speech|gliner|detector|safety|nvclip|riva|decider|starcoder|calibration|"
+                        r"nemoretriever|topic-control", re.I)
 
 
 @dataclass(frozen=True)

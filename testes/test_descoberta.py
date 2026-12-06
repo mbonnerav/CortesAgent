@@ -95,3 +95,14 @@ def test_salvar_substitui_o_que_havia(tmp_path):
     mdb.salvar("p", [ModeloInfo("a", 1)])
     mdb.salvar("p", [ModeloInfo("b", 2)])
     assert [m.id for m in mdb.ler("p")] == ["b"]
+
+
+def test_nvidia_so_modelos_de_conversa():
+    ids = ["moonshotai/kimi-k3.1-pro", "mistralai/mistral-large-4-1t-a52b", "nvidia/nemotron-3-ultra-550b-a55b",
+           "fastino/gliner2-pii", "nvidia/ai-synthetic-video-detector", "nvidia/nemotron-3.5-content-safety",
+           "nvidia/nvclip", "nvidia/riva-translate-4b-instruct-v2", "perplexity-ai/pplx-decider-v1.3",
+           "bigcode/starcoder2-15b", "nvidia/nemotron-3.5-embed-8b", "nvidia/ising-calibration-1.5-31b",
+           "nvidia/llama-3.2-nv-embedqa-1b-v1", "z-ai/glm-5.3-flash"]
+    from cortes.servicos.descoberta import NAO_E_CHAT
+    assert [i for i in ids if not NAO_E_CHAT.search(i)] == [
+        "moonshotai/kimi-k3.1-pro", "mistralai/mistral-large-4-1t-a52b", "nvidia/nemotron-3-ultra-550b-a55b", "z-ai/glm-5.3-flash"]

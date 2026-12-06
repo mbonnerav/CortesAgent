@@ -130,7 +130,8 @@ ia:
   modelo_audio: "whisper-large-v3-turbo"   # transcrição reserva (Groq), quando o Whisper local falha
   # Modelos FORTES: os únicos que escolhem e revisam cortes. Se todos esgotarem, a produção ESPERA
   # (a fila continua postando). Tarefas simples (subtemas, tendências) aceitam qualquer modelo.
-  modelos_fortes: ["gpt-oss-120b", "gemini-[\\d.]+-flash$", "llama-3\\.3-70b", "qwen3.*235b", "deepseek"]
+  modelos_fortes: ["gpt-oss-120b", "gemini-[\\d.]+-flash$", "llama-3\\.3-70b", "qwen3.*235b", "deepseek",
+                    "kimi-k3", "mistral-large", "nemotron-3-ultra", "nemotron-3\\.5-super"]
   espera_max_s: 120        # se a próxima IA forte só libera depois disso, desiste e tenta no próximo ciclo
   reserva_tokens: 3000     # troca de modelo ANTES de zerar a cota (lido dos cabeçalhos do provedor)
   # Ordem = prioridade. Chave vazia no .env = provedor pulado. "modelos" vazio = descobre sozinho.

@@ -25,7 +25,8 @@ from cortes.servicos.roteador import Desempenho, cabe, ordenar
 
 log = logging.getLogger("ia")
 
-FORTES_PADRAO = ["gpt-oss-120b", r"gemini-[\d.]+-flash$", r"llama-3\.3-70b", r"qwen3.*235b", "deepseek"]
+FORTES_PADRAO = ["gpt-oss-120b", r"gemini-[\d.]+-flash$", r"llama-3\.3-70b", r"qwen3.*235b", "deepseek",
+                 r"kimi-k3", r"mistral-large", r"nemotron-3-ultra", r"nemotron-3\.5-super"]
 PAUSA_CONEXAO_LOCAL = 600
 PAUSA_CONEXAO = 30
 PAUSA_CHAVE = 86400
