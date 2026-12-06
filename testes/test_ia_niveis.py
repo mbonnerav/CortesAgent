@@ -65,6 +65,8 @@ def test_revisor_esgotado_propaga():
         ia.revisar(palavras(), 0, 30, "T", "L", "tema", "video")
 
 
-def test_ia_sem_db_cria_llm():
-    ia = IA(CFG)
+def test_ia_sem_db_cria_llm(tmp_path, monkeypatch):
+    for k in [k for k in __import__("os").environ if k.endswith("_API_KEY") or "_API_KEY_" in k]:
+        monkeypatch.delenv(k)                      # nunca usa chave real nem chama a rede num teste
+    ia = IA(dict(CFG, _base=str(tmp_path)))        # pasta vazia: sem .env
     assert ia.llm.vagas() == []

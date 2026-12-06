@@ -41,7 +41,11 @@ class IA:
             if db is None:
                 from cortes.db import DB
                 db = DB(":memory:")
-            llm = LLM(cfg, CotaDB(db))
+            from pathlib import Path
+            from cortes import config
+            from cortes.servicos.catalogo import carregar_catalogo
+            base = Path(cfg.get("_base") or ".")
+            llm = LLM(cfg, CotaDB(db), catalogo=carregar_catalogo(), env=lambda: config.chaves_do_ambiente(base))
         self.llm = llm
         self.ultimas = {}  # tarefa -> "provedor:modelo" que respondeu por último
         self.m_txt = cfg["ia"]["modelo_texto"]

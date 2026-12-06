@@ -11,6 +11,7 @@ Regras completas: docs/etapas/servico-llm.md · Decisão: docs/decisoes/ADR-003.
 """
 import json
 import logging
+import os
 import re
 import time
 from dataclasses import dataclass
@@ -18,6 +19,9 @@ from dataclasses import dataclass
 import requests
 
 from cortes.servicos.cota import pausa_apos_limite, pausa_preventiva
+from cortes.servicos.descoberta import ModelosDB, descobrir
+from cortes.servicos.limites import Limites, estimar_tokens, nunca_cabe
+from cortes.servicos.roteador import Desempenho, cabe, ordenar
 
 log = logging.getLogger("ia")
 
@@ -38,6 +42,14 @@ class IAEsgotada(RuntimeError):
         super().__init__(f"IAs de nível '{nivel}' esgotadas até {hora}")
 
 
+class PedidoGrande(RuntimeError):
+    """Nenhum modelo do nível pedido tem janela de contexto para este pedido."""
+
+
+TTL_VAGAS = 600          # de quanto em quanto tempo as vagas são remontadas (chave nova entra sem reiniciar)
+MAX_CHAVES_EXTRAS = 9
+
+
 @dataclass
 class Resposta:
     dados: dict
@@ -45,7 +57,8 @@ class Resposta:
 
 
 class LLM:
-    def __init__(self, cfg, cota, post=requests.post, get=requests.get, agora=time.time, dormir=time.sleep):
+    def __init__(self, cfg, cota, post=requests.post, get=requests.get, agora=time.time, dormir=time.sleep,
+                 catalogo=None, env=None, limites=None, desempenho=None, modelos_db=None):
         self.cfg = cfg
         self.ia_cfg = cfg.get("ia") or {}
         self.cota = cota
@@ -54,27 +67,87 @@ class LLM:
         self.espera_max = float(self.ia_cfg.get("espera_max_s", 120))
         self.reserva = int(self.ia_cfg.get("reserva_tokens", 3000))
         self._vagas = None
+        self._vagas_em = 0.0
+        self.catalogo = catalogo or {}
+        self._env = env
+        self.limites = limites or Limites(cota.db, agora=agora)
+        self.desempenho = desempenho or Desempenho(cota.db, agora=agora)
+        self.modelos_db = modelos_db or ModelosDB(cota.db, agora=agora)
 
     # ------------------------------------------------------------------ vagas
+    def _ambiente(self) -> dict:
+        e = self._env() if callable(self._env) else (self._env if self._env is not None else dict(os.environ))
+        return {k: str(v).strip().strip('"').strip("'").strip() for k, v in (e or {}).items()}
+
+    def _modelos_do_catalogo(self, cat, chave, nome):
+        """Modelos de uma chave: cache do dia, senão pergunta ao provedor."""
+        modelos = self.modelos_db.ler(nome)
+        if modelos is None:
+            modelos = descobrir(cat, chave, get=self.get or requests.get)
+            if modelos:
+                self.modelos_db.salvar(nome, modelos)
+        return modelos
+
+    def _forte(self, modelo):
+        return any(r.search(modelo) for r in self.fortes)
+
     def vagas(self):
-        if self._vagas is not None:
+        if self._vagas is not None and self.agora() - self._vagas_em < TTL_VAGAS:
             return self._vagas
-        out = []
-        for p in self.ia_cfg.get("provedores") or []:
+        env = self._ambiente()
+        out, chaves_usadas = [], set()
+
+        def juntar(nome, url, chave, modelos, cat, limites, explicito):
+            """modelos: lista de (id, contexto). Descobertos (não explícitos) são cortados em max_modelos."""
+            if "openrouter" in url:
+                modelos = [(m, c) for m, c in modelos if m.endswith(":free")]  # nunca gera cobrança
+            if not explicito:
+                modelos = sorted(modelos, key=lambda mc: not self._forte(mc[0]))[:(cat.max_modelos if cat else 4)]
+            for mdl, ctx in modelos:
+                out.append({"prov": nome, "url": url.rstrip("/"), "chave": chave, "modelo": mdl,
+                            "forte": self._forte(mdl), "contexto": ctx, "limites": dict(limites or {}),
+                            "prioridade": len({v["prov"] for v in out})})
+            chaves_usadas.add((url.rstrip("/"), chave))
+
+        def gemeo(nome):
+            return self.catalogo.get(nome) or self.catalogo.get(re.sub(r"\d+$", "", nome))
+
+        nomes_config = set()
+        for p in self.ia_cfg.get("provedores") or []:                    # 1) config.yaml (manda; comportamento de sempre)
+            nomes_config.add(p["nome"])
+            cat = gemeo(p["nome"])
             chave = (p.get("chave") or "").strip()
             if not chave and p["nome"] == "groq":
                 chave = (self.cfg.get("groq_api_key") or "").strip()
             if not chave or "COLE" in chave:
                 continue
-            modelos = p.get("modelos") or self._descobrir_modelos(p["url"], chave)
-            if "openrouter" in p["url"]:
-                modelos = [x for x in modelos if x.endswith(":free")]  # nunca gera cobrança
-            for mdl in modelos:
-                out.append({"prov": p["nome"], "url": p["url"].rstrip("/"), "chave": chave, "modelo": mdl,
-                            "forte": any(r.search(mdl) for r in self.fortes)})
+            ctx = p.get("contexto") or (cat.contexto_padrao if cat else None)
+            if p.get("modelos"):
+                modelos, explicito = [(m, ctx) for m in p["modelos"]], True
+            elif cat:
+                modelos, explicito = [(m.id, m.contexto) for m in self._modelos_do_catalogo(cat, chave, p["nome"])], False
+            else:
+                modelos, explicito = [(m, ctx) for m in self._descobrir_modelos(p["url"], chave)], False
+            juntar(p["nome"], p["url"], chave, modelos, cat, p.get("limites") or (cat.limites if cat else {}), explicito)
+
+        for cat in self.catalogo.values():                               # 2) catálogo: chaves do ambiente
+            chaves = [(cat.nome, env.get(cat.env, ""))] if cat.nome not in nomes_config else []
+            chaves += [(f"{cat.nome}#{n}", env.get(f"{cat.env}_{n}", "")) for n in range(2, MAX_CHAVES_EXTRAS + 1)]
+            for nome, chave in chaves:
+                if not chave or (cat.url, chave) in chaves_usadas:
+                    continue
+                modelos = [(m.id, m.contexto) for m in self._modelos_do_catalogo(cat, chave, nome)]
+                juntar(nome, cat.url, chave, modelos, cat, cat.limites, False)
+
+        ordem = {n: i for i, n in enumerate(self.ia_cfg.get("prioridade") or [])}
+        if ordem:
+            out.sort(key=lambda v: ordem.get(v["prov"].split("#")[0], len(ordem)))
+            ranks = {}
+            for v in out:
+                v["prioridade"] = ranks.setdefault(v["prov"], len(ranks))
         log.info("Rodízio de IAs: %s", ", ".join(f"{v['prov']}:{v['modelo']}{'*' if v['forte'] else ''}"
                                                  for v in out))
-        self._vagas = out
+        self._vagas, self._vagas_em = out, self.agora()
         return out
 
     def _descobrir_modelos(self, url, chave):
@@ -119,27 +192,43 @@ class LLM:
         elegiveis = self._elegiveis(nivel)
         if not elegiveis:
             raise IAEsgotada(self.agora() + PAUSA_CHAVE, nivel)
+        tokens = estimar_tokens(sistema, usuario)
+        elegiveis = [v for v in elegiveis if cabe(v, tokens)]
+        if not elegiveis:
+            raise PedidoGrande(f"pedido de ~{tokens} tokens não cabe na janela de nenhum modelo de nível '{nivel}'")
+        elegiveis = ordenar(elegiveis, self.desempenho)
         tentadas = set()  # nesta chamada, vaga que falhou não é repetida
         while True:
             agora = self.agora()
             pendentes = [v for v in elegiveis if self._id(v) not in tentadas]
             if not pendentes:
                 raise IAEsgotada(agora + PAUSA_CONEXAO, nivel)
-            livres = [v for v in pendentes if self.cota.pausa_ate(self._id(v)) <= agora]
+            livres = [v for v in pendentes if self.cota.pausa_ate(self._id(v)) <= agora
+                      and self.limites.tem_folga(self._id(v), v["limites"], tokens)]
             if not livres:
-                livre_em = min(self.cota.pausa_ate(self._id(v)) for v in pendentes)
+                livre_em = min(max(self.cota.pausa_ate(self._id(v)),
+                                   self.limites.espera_ate(self._id(v), v["limites"], tokens)) for v in pendentes)
                 espera = livre_em - agora
                 if espera > self.espera_max:
                     raise IAEsgotada(livre_em, nivel)
-                log.info("IAs de nível '%s' no limite, aguardando %.0fs...", nivel, espera)
-                self.dormir(espera)
+                log.info("IAs de nível '%s' no limite, aguardando %.0fs...", nivel, max(espera, 1))
+                self.dormir(max(espera, 1))
                 continue
+            if nunca_cabe(livres[0]["limites"], tokens):
+                log.info("Pedido de ~%d tokens passa do limite publicado de %s; o provedor pode recusar",
+                         tokens, livres[0]["prov"])
             res = self._tentar(livres[0], sistema, usuario, temp)
             if res is not None:
                 return res
             tentadas.add(self._id(livres[0]))
 
     def _tentar(self, v, sistema, usuario, temp):
+        t0 = self.agora()
+        r = self._tentar_http(v, sistema, usuario, temp)
+        self.desempenho.registrar(self._id(v), r is not None, int((self.agora() - t0) * 1000))
+        return r
+
+    def _tentar_http(self, v, sistema, usuario, temp):
         vid = self._id(v)
         body = {"model": v["modelo"], "temperature": temp,
                 "messages": [{"role": "system", "content": sistema + " Responda SOMENTE com JSON válido."},
@@ -195,7 +284,9 @@ class LLM:
         except Exception:
             self.cota.pausar(vid, agora + PAUSA_JSON, "resposta sem JSON")
             return None
+        usados = (corpo.get("usage") or {}).get("total_tokens") or estimar_tokens(sistema, usuario)
         self.cota.registrar_uso(vid, v["prov"], v["modelo"], (corpo.get("usage") or {}).get("total_tokens", 0))
+        self.limites.registrar(vid, usados)
         prev = pausa_preventiva(r.headers, agora, self.reserva)
         if prev:
             self.cota.pausar(vid, prev, "cota quase no fim")

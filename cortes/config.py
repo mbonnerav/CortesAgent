@@ -34,6 +34,13 @@ def ler_env(arquivo: Path) -> dict:
     return valores
 
 
+def chaves_do_ambiente(base) -> dict:
+    """Tudo que está no .env, com as variáveis de ambiente do Windows por cima (mesma prioridade do config)."""
+    env = ler_env(Path(base) / ".env")
+    env.update({k: v for k, v in os.environ.items() if k in env or k.endswith("_API_KEY") or "_API_KEY_" in k})
+    return env
+
+
 def _expandir(valor, env: dict):
     if isinstance(valor, str):
         return _PLACEHOLDER.sub(lambda m: os.environ.get(m.group(1), env.get(m.group(1), "")), valor)
