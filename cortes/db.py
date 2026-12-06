@@ -14,6 +14,12 @@ CREATE TABLE IF NOT EXISTS cortes(
   criado REAL, postado REAL, tiktok_id TEXT, views INTEGER, likes INTEGER,
   medido REAL, erro TEXT);
 CREATE TABLE IF NOT EXISTS estado(chave TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS ia_modelos(
+  prov TEXT, modelo TEXT, contexto INTEGER, visto REAL, PRIMARY KEY(prov, modelo));
+CREATE TABLE IF NOT EXISTS ia_uso(vaga TEXT, ts REAL, tokens INTEGER);
+CREATE INDEX IF NOT EXISTS ia_uso_vaga_ts ON ia_uso(vaga, ts);
+CREATE TABLE IF NOT EXISTS ia_resultado(vaga TEXT, ts REAL, ok INTEGER, ms INTEGER);
+CREATE INDEX IF NOT EXISTS ia_resultado_vaga_ts ON ia_resultado(vaga, ts);
 CREATE TABLE IF NOT EXISTS ia_cota(
   vaga TEXT PRIMARY KEY, prov TEXT, modelo TEXT, pausa_ate REAL DEFAULT 0, motivo TEXT,
   erros_400 INTEGER DEFAULT 0, usos_dia INTEGER DEFAULT 0, tokens_dia INTEGER DEFAULT 0, dia TEXT);
