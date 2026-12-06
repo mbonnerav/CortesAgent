@@ -1,0 +1,18 @@
+services:
+  agente:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"   # painel: so o proprio servidor enxerga; acesse por tunel SSH (docs/servidor-linux.md)
+    shm_size: "1gb"
+    volumes:
+      - ./dados:/app/dados
+      - ./logs:/app/logs
+      - ./backups:/app/backups
+      - ./prontos:/app/prontos
+      - ./postados:/app/postados
+      - ./descartados:/app/descartados
+      - ./trabalho:/app/trabalho
+      - ./.env:/app/.env
+      - ./config.yaml:/app/config.yaml
+      - ./cookies_tiktok.txt:/app/cookies_tiktok.txt
