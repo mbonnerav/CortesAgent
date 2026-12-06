@@ -13,6 +13,7 @@ from pathlib import Path
 
 import yaml
 
+from cortes import config as cfg_mod
 from cortes.painel import config_editor
 from cortes.painel.etapa import ETAPAS, etapa_atual
 from cortes.painel.resultados import por_ia, series
@@ -59,6 +60,9 @@ class Dados:
         return [re.sub(r"\x1b\[[0-9;]*m", "", l) for l in ls]
 
     # ------------------------------------------------------------ topo e "Agora"
+    def hoje_iso(self):
+        return dt.date.today().isoformat()
+
     def agente_vivo(self):
         if not self.log_path.exists():
             return False
@@ -206,7 +210,41 @@ class Dados:
         provs = [{"nome": p.get("nome"), "tem_chave": bool((p.get("chave") or "").strip())
                   or (p.get("nome") == "groq" and bool((self.cfg().get("groq_api_key") or "").strip()))}
                  for p in ((self.cfg().get("ia") or {}).get("provedores") or [])]
-        return {"vagas": out, "provedores": provs}
+        return {"vagas": out, "provedores": provs, "catalogo": self._catalogo_ias(),
+                "qualidade": por_ia(self.q("SELECT views, ia_modelos FROM cortes WHERE views IS NOT NULL"))}
+
+    def _catalogo_ias(self):
+        """Um cartão por provedor do catálogo: estado de cada chave (nunca o valor), modelos e uso de hoje."""
+        from cortes.servicos.catalogo import carregar_catalogo, catalogo_velho
+        cat = carregar_catalogo()
+        velhos = set(catalogo_velho(cat, self.hoje_iso()))
+        env = cfg_mod.chaves_do_ambiente(self.base)
+        saude = self.estado_db("saude_chaves") or {}
+        try:
+            nmod = {r["prov"]: r["n"] for r in self.q("SELECT prov, COUNT(*) n FROM ia_modelos GROUP BY prov")}
+            uso = self.q("SELECT prov, usos_dia, tokens_dia, dia FROM ia_cota")
+        except sqlite3.OperationalError:
+            nmod, uso = {}, []
+        hoje = self.hoje_iso()
+        out = []
+        for nome, p in cat.items():
+            chaves = []
+            for i in range(1, 10):
+                var = p.env if i == 1 else f"{p.env}_{i}"
+                tem = bool(env.get(var))
+                if i > 1 and not tem:
+                    continue
+                prov = nome if i == 1 else f"{nome}#{i}"
+                chaves.append({"indice": i, "variavel": var, "preenchida": tem, "modelos": nmod.get(prov, 0),
+                               "estado": ((saude.get(prov) or {}).get("estado") or "nao_testada") if tem else "sem_chave"})
+            proximo = next((c["indice"] for c in chaves if c["estado"] == "recusada"), None) or \
+                next((i for i in range(1, 10) if i not in {c["indice"] for c in chaves if c["preenchida"]}), 9)
+            mine = [u for u in uso if u["prov"] == nome or str(u["prov"]).startswith(nome + "#")]
+            out.append({"nome": nome, "link_chave": p.link_chave, "aviso": p.aviso, "verificado_em": p.verificado_em,
+                        "velho": nome in velhos, "chaves": chaves, "proximo_indice": proximo,
+                        "usos_dia": sum(u["usos_dia"] or 0 for u in mine if u["dia"] == hoje),
+                        "tokens_dia": sum(u["tokens_dia"] or 0 for u in mine if u["dia"] == hoje)})
+        return out
 
     # ------------------------------------------------------------ saúde
     def saude(self):

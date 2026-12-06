@@ -265,11 +265,15 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 
   <!-- IAS -->
   <section class="aba" id="a-ias">
+    <div class="bloco" style="margin-bottom:1rem"><h2>Chaves de IA grátis</h2>
+      <p class="apagado peq" style="margin-top:0">Cada provedor dá uma cota gratuita para a chave que você criar. Quanto mais chaves, menos o agente espera. A chave é guardada no arquivo .env do seu PC e nunca aparece aqui depois de salva.</p>
+      <div id="chaves"></div></div>
     <div class="grade">
       <div class="bloco"><h2>Cota de hoje</h2><div class="checks" id="ias"></div></div>
       <div class="pilha">
         <div class="bloco"><h2>Provedores</h2><ul class="lista-simples" id="provs"></ul></div>
-        <div class="bloco"><h2>Como funciona</h2><p class="apagado peq" style="margin:0">Modelos marcados com ★ são fortes: só eles escolhem e revisam cortes. Quando todos os fortes chegam no limite, a produção espera a cota voltar e a fila continua postando. Para pôr uma chave nova, abra o arquivo .env da pasta do agente no Bloco de Notas, cole depois do sinal de igual e reinicie o agente.</p></div>
+        <div class="bloco"><h2>Qualidade por modelo</h2><ul class="lista-simples" id="qualidade"></ul><p class="apagado peq" style="margin-bottom:0">Média de views dos cortes que cada modelo escolheu. Poucos posts = ainda não dá para concluir.</p></div>
+        <div class="bloco"><h2>Como funciona</h2><p class="apagado peq" style="margin:0">Modelos marcados com ★ são fortes: só eles escolhem e revisam cortes. Quando todos os fortes chegam no limite, a produção espera a cota voltar e a fila continua postando. Para pôr uma chave nova, use o quadro "Chaves de IA grátis" acima: o agente passa a usar em até 10 minutos, sem reiniciar.</p></div>
       </div>
     </div>
   </section>
@@ -435,8 +439,24 @@ $('bt-foco').onclick=async()=>{await acao({acao:'temas_fora_do_foco'});assuntos(
 async function ias(){
   const r=await get('/api/ias');
   $('ias').innerHTML=r.vagas.length?r.vagas.map(v=>`<div class="chk"><i class="${v.livre?'':'aviso'}"></i><b>${v.forte?'★ ':''}${esc(v.vaga.split(':')[0])}</b><div>${esc(v.vaga.split(':').slice(1).join(':'))}: ${v.livre?'livre':`no limite até ${esc(v.volta_hora)}${v.motivo?` (${esc(v.motivo)})`:''}`}<div class="dica">${fmt(v.usos_dia)} chamadas, ${fmt(v.tokens_dia)} tokens hoje</div></div></div>`).join(''):'<p class="vazio">Nenhuma chamada de IA registrada ainda.</p>';
+  const ROT={sem_chave:'sem chave',nao_testada:'chave salva (não testada)',valida:'chave válida',recusada:'chave RECUSADA',limite:'no limite agora',sem_rede:'sem resposta',desconhecida:'não deu para confirmar'};
+  $('chaves').innerHTML=r.catalogo.map(p=>`<div class="chave-ia" data-prov="${esc(p.nome)}" data-indice="${p.proximo_indice}" style="padding:.7rem 0;border-top:1px solid var(--linha)">
+    <div class="linha-acoes"><b>${esc(p.nome)}</b>${p.chaves.map(c=>`<span class="etq ${['recusada','sem_chave'].includes(c.estado)?'alerta':'nota'}">${c.indice>1?'chave '+c.indice+': ':''}${ROT[c.estado]||esc(c.estado)}${c.modelos?` · ${c.modelos} modelos`:''}</span>`).join('')}${p.velho?'<span class="etq alerta">dados com mais de 60 dias, confira o site</span>':''}${p.usos_dia?`<span class="etq">${fmt(p.usos_dia)} chamadas hoje</span>`:''}</div>
+    <p class="apagado peq" style="margin:.35rem 0">${esc(p.aviso)} <a href="${esc(p.link_chave)}" target="_blank" rel="noopener">Criar chave grátis</a> · conferido em ${esc(p.verificado_em)}</p>
+    <div class="linha-acoes"><input type="password" autocomplete="off" spellcheck="false" placeholder="${p.chaves.some(c=>c.estado==='recusada')?'Cole a chave nova (a atual foi recusada)':'Cole a chave aqui'}" aria-label="Chave de ${esc(p.nome)}" style="flex:1;min-width:12rem"><button class="btn forte" data-a="chave_salvar">Salvar</button><button class="btn" data-a="chave_testar">Testar</button></div></div>`).join('');
+  $('qualidade').innerHTML=r.qualidade.length?r.qualidade.map(q=>`<li><b>${esc(q.modelo)}</b>: ${q.posts} posts, ${fmt(q.media)} views em média</li>`).join(''):'<li class="apagado">Ainda sem views medidas.</li>';
   $('provs').innerHTML=r.provedores.map(p=>`<li><b>${esc(p.nome)}</b>: ${p.tem_chave?'<span style="color:var(--ok)">chave configurada</span>':'<span class="apagado">sem chave no .env (pulado)</span>'}</li>`).join('');
 }
+
+$('chaves').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-a]');if(!b)return;
+  const card=b.closest('.chave-ia'),campo=card.querySelector('input'),provedor=card.dataset.prov;
+  if(b.dataset.a==='chave_salvar'){
+    const r=await acao({acao:'chave_salvar',provedor,valor:campo.value,indice:+card.dataset.indice});
+    if(r.ok){campo.value='';await acao({acao:'chave_testar',provedor,indice:+card.dataset.indice})}
+  }else await acao({acao:'chave_testar',provedor,indice:+card.dataset.indice});
+  ias();
+});
 
 /* ---------- configurações ---------- */
 let C=null;

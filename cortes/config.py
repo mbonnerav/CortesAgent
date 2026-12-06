@@ -34,6 +34,33 @@ def ler_env(arquivo: Path) -> dict:
     return valores
 
 
+_NOME_ENV = re.compile(r"[A-Z][A-Z0-9_]*")
+
+
+def gravar_env(base, nome: str, valor: str) -> None:
+    """Grava NOME=valor no .env (troca a linha se existir, senão acrescenta). Recusa o que corromperia o arquivo:
+    nome fora de [A-Z][A-Z0-9_]*, valor vazio, grande demais ou com quebra de linha/caractere de controle."""
+    valor = (valor or "").strip()
+    if not _NOME_ENV.fullmatch(nome or ""):
+        raise ValueError("nome de variável inválido")
+    if not valor or len(valor) > 500 or any(ord(c) < 32 or ord(c) == 127 for c in valor):
+        raise ValueError("valor inválido: vazio, grande demais ou com quebra de linha")
+    arq = Path(base) / ".env"
+    linhas = arq.read_text(encoding="utf-8-sig").splitlines() if arq.exists() else []
+    nova, achou = [], False
+    for ln in linhas:
+        if ln.split("=", 1)[0].strip() == nome and "=" in ln and not ln.lstrip().startswith("#"):
+            nova.append(f"{nome}={valor}")
+            achou = True
+        else:
+            nova.append(ln)
+    if not achou:
+        nova.append(f"{nome}={valor}")
+    tmp = arq.with_name(".env.tmp")
+    tmp.write_text("\n".join(nova) + "\n", encoding="utf-8")
+    tmp.replace(arq)
+
+
 def chaves_do_ambiente(base) -> dict:
     """Tudo que está no .env, com as variáveis de ambiente do Windows por cima (mesma prioridade do config)."""
     env = ler_env(Path(base) / ".env")

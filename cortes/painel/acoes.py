@@ -9,13 +9,17 @@ import sqlite3
 import time
 from pathlib import Path
 
+from cortes import config
 from cortes.painel import config_editor
+from cortes.servicos import saude
+from cortes.servicos.catalogo import carregar_catalogo
 
 
 class Acoes:
     def __init__(self, base):
         self.base = Path(base)
         self.db = self.base / "dados" / "agente.db"
+        self.testador = saude.testar_chave        # trocável nos testes (sem rede)
 
     def _x(self, sql, *a):
         con = sqlite3.connect(self.db, timeout=10)
@@ -187,6 +191,46 @@ class Acoes:
         for i in fora:
             self._x("UPDATE temas SET ativo=0, motivo_inativo='fora do foco (painel)' WHERE id=?", i)
         return {"ok": True, "msg": f"{len(fora)} tema(s) fora do foco desligado(s)"}
+
+    # ---------------------------------------------------------------- chaves de IA
+    def _variavel_da_chave(self, d):
+        """(provedor do catálogo, nome do provedor no rodízio, variável do .env) ou levanta ValueError."""
+        cat = carregar_catalogo().get(str(d.get("provedor") or ""))
+        if not cat:
+            raise ValueError("provedor desconhecido")
+        try:
+            i = int(d.get("indice") or 1)
+        except (TypeError, ValueError):
+            raise ValueError("número da chave inválido") from None
+        if not 1 <= i <= 9:
+            raise ValueError("número da chave inválido")
+        return cat, (cat.nome if i == 1 else f"{cat.nome}#{i}"), (cat.env if i == 1 else f"{cat.env}_{i}")
+
+    def a_chave_salvar(self, d):
+        try:
+            cat, prov, var = self._variavel_da_chave(d)
+            config.gravar_env(self.base, var, d.get("valor"))
+        except ValueError as e:
+            return {"ok": False, "erro": str(e)}
+        self._x("UPDATE ia_cota SET pausa_ate=0, motivo=NULL WHERE prov=?", prov)   # chave nova: tira a pausa
+        return {"ok": True, "msg": f"Chave de {prov} salva. O agente passa a usar em até 10 minutos."}
+
+    def a_chave_testar(self, d):
+        try:
+            cat, prov, var = self._variavel_da_chave(d)
+        except ValueError as e:
+            return {"ok": False, "erro": str(e)}
+        chave = config.chaves_do_ambiente(self.base).get(var, "").strip()
+        if not chave:
+            return {"ok": False, "erro": f"{prov} ainda não tem chave cadastrada"}
+        r = self.testador(cat, chave)
+        estado = self._get("saude_chaves", {}) or {}
+        estado[prov] = {"estado": r["estado"], "detalhe": r["detalhe"], "quando": time.time()}
+        self._set("saude_chaves", estado)
+        return {"ok": True, "msg": {"valida": "Chave válida", "recusada": "O provedor recusou essa chave",
+                                    "limite": "Chave ok, mas no limite agora", "sem_rede": "Sem resposta do provedor agora",
+                                    "desconhecida": "Não deu para confirmar (o provedor não lista modelos)"}[r["estado"]],
+                "estado": r["estado"]}
 
     # ---------------------------------------------------------------- configurações
     def a_config(self, d):

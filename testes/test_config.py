@@ -73,3 +73,31 @@ def test_validar_chave_cole():
 
 def test_validar_ok():
     config.validar({"groq_api_key": "gsk_abc"})
+
+
+def test_gravar_env_preserva_as_outras_linhas_e_comentarios(tmp_path):
+    (tmp_path / ".env").write_text("# segredos\nGROQ_API_KEY=antiga\nOUTRA=1\n", encoding="utf-8")
+    config.gravar_env(tmp_path, "GROQ_API_KEY", "nova")
+    config.gravar_env(tmp_path, "GEMINI_API_KEY", "g")
+    linhas = (tmp_path / ".env").read_text(encoding="utf-8").splitlines()
+    assert linhas == ["# segredos", "GROQ_API_KEY=nova", "OUTRA=1", "GEMINI_API_KEY=g"]
+
+
+def test_gravar_env_cria_o_arquivo_se_nao_existe(tmp_path):
+    config.gravar_env(tmp_path, "X_API_KEY", "v")
+    assert config.ler_env(tmp_path / ".env") == {"X_API_KEY": "v"}
+
+
+@pytest.mark.parametrize("nome,valor", [("GROQ_API_KEY", "a\nB=injetado"), ("GROQ_API_KEY", "a\rb"), ("GROQ_API_KEY", ""),
+                                        ("GROQ_API_KEY", "   "), ("groq", "v"), ("A B", "v"), ("A=B", "v"),
+                                        ("GROQ_API_KEY", "x" * 501), ("GROQ_API_KEY", "a\x00b")])
+def test_gravar_env_recusa_quebra_de_linha_valor_vazio_e_nome_ruim(tmp_path, nome, valor):
+    (tmp_path / ".env").write_text("A=1\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        config.gravar_env(tmp_path, nome, valor)
+    assert (tmp_path / ".env").read_text(encoding="utf-8") == "A=1\n"
+
+
+def test_gravar_env_tira_espacos_das_pontas(tmp_path):
+    config.gravar_env(tmp_path, "K_API_KEY", "  abc  ")
+    assert config.ler_env(tmp_path / ".env")["K_API_KEY"] == "abc"
