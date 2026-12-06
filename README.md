@@ -18,7 +18,8 @@ buscar tema ─► achar vídeo ─► transcrever ─► IA escolhe ─► rend
 - **Revisor de IA**: corte reprovado não vai para a fila
 - **Edição automática**: formato vertical, enquadramento pelo rosto, corte de silêncios, teaser e legenda
 - **Séries** Parte 1/2/3 conforme curtidas e views
-- **Rodízio de IAs** (Cerebras, Groq, Gemini, OpenRouter) com controle de cota
+- **Rodízio de IAs gratuitas** (Groq, Cerebras, Gemini, OpenRouter, NVIDIA): descobre os modelos de cada chave, conta o limite de cada uma e troca sozinho
+- **Porta única de IA**: uma chave e um endereço local no formato da OpenAI para usar o mesmo rodízio em qualquer programa
 - **Painel web** local para acompanhar, aprovar, editar e configurar
 - **Postagem segura**: limite por dia, intervalo entre posts e nada de repost sem confirmação
 - Dá **crédito ao canal original** na legenda
@@ -72,7 +73,7 @@ Python · SQLite · FFmpeg · yt-dlp · faster-whisper · OpenCV · Playwright (
 ## Documentação
 
 - [Operação e estrutura](docs/README.md)
-- [Painel](docs/etapas/painel.md) · [Serviço de IA](docs/etapas/servico-llm.md)
+- [Painel](docs/etapas/painel.md) · [Serviço de IA](docs/etapas/servico-llm.md) · [Porta única e rodízio gratuito](docs/etapas/porta-unica-ia.md)
 - [Decisões de arquitetura (ADRs)](docs/decisoes/)
 - [Plano de reestruturação](docs/superpowers/specs/2026-12-01-reestruturacao-design.md)
 

@@ -49,7 +49,7 @@ D:\CortesAgent\
 |---|---|---|
 | `GROQ_API_KEY` | IA principal + transcrição reserva | console.groq.com → API Keys |
 | `GROQ2_API_KEY` | segunda conta Groq (outra cota) | idem, outra conta |
-| `CEREBRAS_API_KEY` | **1ª IA forte do rodízio** (1 mi tokens/dia) — muito recomendada | cloud.cerebras.ai |
+| `CEREBRAS_API_KEY` | IA forte do rodízio (só crédito de teste de US$ 5 por 30 dias; veja a etapa da porta única) | cloud.cerebras.ai |
 | `GEMINI_API_KEY` | IA extra no rodízio | aistudio.google.com/apikey |
 | `OPENROUTER_API_KEY` | IA extra, último recurso | openrouter.ai/keys |
 | `TIKTOK_SESSIONID` | ler views/comentários e postar | ver [README](../README.md#chaves-e-login) |
@@ -65,10 +65,12 @@ Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
 - [ADR-004](decisoes/ADR-004-painel-reescrito.md) — painel reescrito: separar o que lê do que muda
 - [ADR-005](decisoes/ADR-005-nichos.md) — nichos (GTA 6 + Mistérios reais) e meta por curtidas
 - [ADR-006](decisoes/ADR-006-postagem-e-painel-seguros.md) — postagem sem confirmação e painel protegido
+- [ADR-007](decisoes/ADR-007-porta-unica-de-ia.md) — porta única de IA com catálogo de provedores gratuitos
 
 ## Etapas e serviços
 
 - [Serviço de IA (rodízio)](etapas/servico-llm.md) — níveis, o que acontece em cada erro, onde ver a cota
+- [Porta única de IA e rodízio gratuito](etapas/porta-unica-ia.md) — provedores, chaves, como usar a porta
 - [Painel](etapas/painel.md) — abas, ações, como acrescentar uma tela ou um campo
 
 ## Testes
