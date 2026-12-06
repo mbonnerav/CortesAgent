@@ -1,6 +1,6 @@
 # Porta única de IA (rodízio de modelos gratuitos) — Design
 
-**Data:** 06/12/2026 · **Status:** aguardando aprovação · **Abordagem escolhida:** A (catálogo próprio em Python, dentro do projeto)
+**Data:** 06/12/2026 · **Status:** aprovado (06/12/2026: "termine tudo"), com as melhorias da seção 5b · **Abordagem escolhida:** A (catálogo próprio em Python, dentro do projeto)
 
 ---
 
@@ -105,16 +105,28 @@ Você escolheu o A (com o C possível depois, porque a porta fala o mesmo format
 **Compatibilidade.** O bloco `ia.provedores` do `config.yaml` continua valendo e **sobrepõe** o catálogo (para
 provedores personalizados ou endereços locais). Sem nenhuma chave nova, o agente se comporta como hoje.
 
+## 5b. Melhorias aprovadas
+
+1. **Tamanho do contexto.** O catálogo e a descoberta guardam o tamanho máximo (tokens) de cada modelo quando o
+   provedor informa. O roteador estima os tokens do pedido e pula quem não cabe.
+2. **Evitar o limite.** Antes de enviar, o roteador estima os tokens e escolhe a chave com folga no minuto e no dia.
+   O erro 429 vira exceção, não rotina.
+3. **Forte ou fraco medido.** Cada resposta guarda o resultado (aprovada pelo revisor, nota, views do corte). Um
+   relatório no painel compara modelos. A lista `modelos_fortes` continua mandando; o relatório só sugere.
+4. **Saúde.** Teste curto e periódico de cada chave (1 chamada barata por dia), alerta no painel quando uma chave é
+   recusada ou quando todas as fortes estão no limite. Notificação fora do painel fica de fora desta versão.
+5. **Assistente de chaves** no painel: link para criar cada chave grátis, status e botão testar.
+
 ## 6. Etapas de entrega
 
 Cada etapa termina com o agente rodando e os testes passando.
 
 | Etapa | Entrega |
 |---|---|
-| 1 | Catálogo + descoberta de modelos + roteador usando o que já existe. O agente já ganha as chaves novas que você cadastrar. |
-| 2 | Limites por chave (minuto/dia) e pontuação por sucesso e velocidade. |
-| 3 | Porta HTTP com chave única. |
-| 4 | Aba IAs com cadastro e teste de chaves. |
+| 1 | Catálogo (com tamanho de contexto) + descoberta de modelos + roteador que estima tokens e escolhe a chave com folga. O agente já ganha as chaves novas que você cadastrar. |
+| 2 | Limites por chave (minuto/dia), pontuação por sucesso e velocidade, teste de saúde das chaves e alertas no painel. |
+| 3 | Aba IAs: assistente de chaves (cadastro e teste) e relatório de qualidade por modelo. |
+| 4 | Porta HTTP com chave única. |
 | 5 | Documentação: página da etapa, ADR-007, seção no README e `.env.exemplo` atualizado. |
 
 ## 7. Riscos e pontos de atenção
