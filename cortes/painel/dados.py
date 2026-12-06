@@ -226,6 +226,15 @@ class Dados:
             livres = sum(v["livre"] for v in fortes)
             out.append({"id": "ia", "nome": "IAs fortes", "nivel": "ok",
                         "texto": f"{livres} de {len(fortes)} livres" if fortes else "Nenhuma chamada ainda hoje"})
+        chaves = self.estado_db("saude_chaves") or {}
+        recusadas = sorted(p for p, v in chaves.items() if v.get("estado") == "recusada")
+        if recusadas:
+            out.append({"id": "chaves_ia", "nome": "Chaves de IA", "nivel": "erro",
+                        "texto": "Chave recusada: " + ", ".join(recusadas),
+                        "dica": "Crie uma chave nova no site do provedor e cole na aba IAs (ou no .env)."})
+        elif chaves:
+            out.append({"id": "chaves_ia", "nome": "Chaves de IA", "nivel": "ok",
+                        "texto": f"{len(chaves)} chave(s) conferida(s), nenhuma recusada"})
         m = self.estado_db("metricas") or {}
         if m.get("ok_em") and time.time() - m["ok_em"] < 3 * 3600:
             out.append({"id": "metricas", "nome": "Views do TikTok", "nivel": "ok",

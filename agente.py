@@ -19,6 +19,7 @@ from cortes import config, fontes, temas, render, postar, publicacao, duracao, s
 from cortes.ia import IA
 from cortes.legenda import montar_descricao
 from cortes.servicos.llm import IAEsgotada
+from cortes.servicos import saude as saude_ia
 
 PASTAS = {k: BASE / k for k in ("trabalho", "prontos", "postados", "logs", "dados")}
 for p in PASTAS.values():
@@ -760,6 +761,11 @@ def main():
                 except Exception as e:
                     log.warning("Série (Parte 2/3) falhou: %s", e)
             finalizar_confirmados(db, cfg)
+            if a_cada(db, "ult_saude_chaves", 24):
+                try:
+                    saude_ia.verificar_todas(ia.llm, db)
+                except Exception as e:
+                    log.warning("Não consegui conferir as chaves de IA: %s", e)
             processar_pedidos(db)
             rodar_avaliacao()
             postar_proximo(db, cfg)
