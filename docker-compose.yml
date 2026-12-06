@@ -5,6 +5,8 @@ services:
     ports:
       - "127.0.0.1:8765:8765"   # painel: so o proprio servidor enxerga; acesse por tunel SSH (docs/servidor-linux.md)
     shm_size: "1gb"
+    cpus: "1.5"        # deixa meio nucleo para os outros servicos do servidor (n8n etc.)
+    mem_limit: 5g
     volumes:
       - ./dados:/app/dados
       - ./logs:/app/logs
