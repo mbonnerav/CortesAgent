@@ -89,6 +89,7 @@ def test_config_real_do_projeto(tmp_path):
     original = (RAIZ / "config.yaml").read_text(encoding="utf-8")
     for nome in NOMES:
         original = original.replace("${%s}" % nome, "gsk_falsa_" + nome)
+    original = original.replace("${TIKTOK_SEC_UID}", "")   # opcional: fica fora do .env de exemplo
     p = _proj(tmp_path, original)
     separar(p)
     assert config.carregar(p) == yaml.safe_load(original)
