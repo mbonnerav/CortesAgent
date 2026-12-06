@@ -614,22 +614,6 @@ def rodar_avaliacao():
         log.warning("Avaliação do revisor falhou: %s", e)
 
 
-def abrir_leitor_live():
-    """Atalho do painel/Claude: existe dados/RODAR_LEITOR -> abre LiveRing/REINICIAR_LEITOR.bat (só esse arquivo)."""
-    import os
-    flag = PASTAS["dados"] / "RODAR_LEITOR"
-    if not flag.exists():
-        return
-    try:
-        flag.unlink()
-    except OSError:
-        pass
-    bat = BASE.parent / "LiveRing" / "REINICIAR_LEITOR.bat"
-    if bat.exists() and os.name == "nt":
-        os.startfile(str(bat))
-        log.info("🥊 Leitor da live (Super Ringue) reiniciado.")
-
-
 def checar_ytdlp():
     """Avisa no log se o yt-dlp estiver velho (TikTok/YouTube mudam e versões antigas quebram)."""
     try:
@@ -715,7 +699,6 @@ def main():
     db = DB(PASTAS["dados"] / "agente.db")
     cortes_db()  # cria dados/cortes.db se não existir
     auto_manutencao(db)
-    abrir_leitor_live()
     checar_ytdlp()
     ia = IA(cfg, db)
     for t in (cfg.get("temas_iniciais") or []) + (cfg.get("temas_visuais") or []):
@@ -778,7 +761,6 @@ def main():
                     log.warning("Série (Parte 2/3) falhou: %s", e)
             finalizar_confirmados(db, cfg)
             processar_pedidos(db)
-            abrir_leitor_live()
             rodar_avaliacao()
             postar_proximo(db, cfg)
             processar_pedidos_partes(db, cfg, ia)  # depois de postar: a Parte 1 sai antes das próximas
@@ -797,8 +779,7 @@ def main():
             espera = 60  # fila baixa: continua produzindo logo
         fim_espera = time.time() + espera
         while time.time() < fim_espera and not db.get("postar_agora") and not (
-                PASTAS["dados"] / "eval" / "RODAR_AVALIACAO").exists() and not (
-                PASTAS["dados"] / "RODAR_LEITOR").exists() and not any(
+                PASTAS["dados"] / "eval" / "RODAR_AVALIACAO").exists() and not any(
                 p.get("status") == "aguardando" for p in (db.get("pedidos_corte", []) or []) + (db.get("pedidos_partes", []) or [])):
             if (BASE / "REINICIAR.flag").exists():
                 break

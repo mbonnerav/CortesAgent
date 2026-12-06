@@ -96,7 +96,7 @@ cookies*.txt
 *.mp4
 ```
 
-- [ ] **Step 1:** `git_instalar.bat` consulta `https://api.github.com/repos/git-for-windows/git/releases/latest` via PowerShell, pega o asset que casa com `^MinGit-[\d.]+-64-bit\.zip$` (nunca o `busybox`), baixa para `tmp\`, extrai com `Expand-Archive` para `bin\git\` e configura localmente `user.name "Matheus Bonner"` e `user.email "mbtake99@local"` (só neste repo, `--local`)
+- [ ] **Step 1:** `git_instalar.bat` consulta `https://api.github.com/repos/git-for-windows/git/releases/latest` via PowerShell, pega o asset que casa com `^MinGit-[\d.]+-64-bit\.zip$` (nunca o `busybox`), baixa para `tmp\`, extrai com `Expand-Archive` para `bin\git\` e configura localmente `user.name` e `user.email` se ainda não houver (só neste repo, `--local`)
 - [ ] **Step 2:** o `.bat` termina rodando `git init -b main`, `git add -A`, `git status --short > tmp\git_status.txt` e `git commit -m "fase 0: projeto sob Git"`
 - [ ] **Step 3: Verificar** pelo `tmp\git_status.txt` (staged para o Claude): nenhuma linha com `.env`, `.db`, `cookies`, `perfil_tiktok`, `venv`, `.mp4`; presentes `agente.py`, `cortes/`, `config.yaml`, `.env.exemplo`, `docs/`
 

@@ -1,4 +1,4 @@
-# Agente de Cortes — Mb Take (@mbtake99)
+# Agente de Cortes — operação (Mb Take, @mbtake99)
 
 Agente que roda sozinho no PC: acha vídeos de **GTA 6** e de **mistérios reais** no YouTube, escolhe os melhores
 momentos com IA, gera o vídeo vertical com legenda, posta no TikTok, mede as views e aprende quais temas
@@ -52,7 +52,7 @@ D:\CortesAgent\
 | `CEREBRAS_API_KEY` | **1ª IA forte do rodízio** (1 mi tokens/dia) — muito recomendada | cloud.cerebras.ai |
 | `GEMINI_API_KEY` | IA extra no rodízio | aistudio.google.com/apikey |
 | `OPENROUTER_API_KEY` | IA extra, último recurso | openrouter.ai/keys |
-| `TIKTOK_SESSIONID` | ler views/comentários e postar | ver `docs\LEIA-ME-antigo.txt`, item 3 |
+| `TIKTOK_SESSIONID` | ler views/comentários e postar | ver [README](../README.md#chaves-e-login) |
 
 Chave vazia = provedor pulado no rodízio. Só a `GROQ_API_KEY` é obrigatória.
 

@@ -15,8 +15,8 @@ if not exist "%GIT%" (echo ERRO: Git nao instalou. & pause & exit /b 1)
 if exist .git goto temRepo
 "%GIT%" init -b main
 :temRepo
-"%GIT%" config --local user.name "Matheus Bonner"
-"%GIT%" config --local user.email "mbtake99@local"
+"%GIT%" config user.name >nul || "%GIT%" config --local user.name "Agente de Cortes"
+"%GIT%" config user.email >nul || "%GIT%" config --local user.email "agente@local"
 "%GIT%" config --local core.autocrlf false
 "%GIT%" add -A
 "%GIT%" status --short > tmp\git_status.txt

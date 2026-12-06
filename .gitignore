@@ -1,5 +1,6 @@
 # Ferramentas instaladas (cada PC baixa as suas com instalar.bat)
 venv/
+python/
 ffmpeg/
 bin/
 cache/
