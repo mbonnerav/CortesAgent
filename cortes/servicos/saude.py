@@ -7,6 +7,8 @@ import time
 
 import requests
 
+from cortes.servicos.descoberta import NAO_E_CHAT
+
 PAUSA_CHAVE = 86400
 
 
@@ -29,6 +31,13 @@ def testar_chave(prov, chave: str, post=requests.post, get=requests.get) -> dict
     except Exception as e:
         return {"ok": None, "estado": "sem_rede", "detalhe": _limpo(e, chave)[:120]}
     if st == 200:
+        # Alguns provedores (NVIDIA, OpenRouter) listam modelos sem exigir chave: 200 ali não prova nada.
+        # Se uma chave inválida de propósito também passa, confirma com uma chamada de chat mínima.
+        try:
+            if get(url + "/models", headers={"Authorization": "Bearer chave-invalida-de-proposito"}, timeout=20).status_code == 200:
+                return _confirmar_no_chat(url, hdr, chave, fixos, r, post)
+        except Exception as e:
+            return {"ok": None, "estado": "sem_rede", "detalhe": _limpo(e, chave)[:120]}
         return {"ok": True, "estado": "valida", "detalhe": ""}
     if st in (401, 403):
         return {"ok": False, "estado": "recusada", "detalhe": f"o provedor recusou a chave (HTTP {st})"}
@@ -37,6 +46,38 @@ def testar_chave(prov, chave: str, post=requests.post, get=requests.get) -> dict
     if st in (404, 405):
         return {"ok": None, "estado": "desconhecida", "detalhe": "o provedor não lista modelos"}
     return {"ok": None, "estado": "sem_rede", "detalhe": f"resposta inesperada (HTTP {st})"}
+
+
+def _modelos_para_teste(fixos, resposta, n=4):
+    """Até `n` candidatos de chat: os fixos do catálogo ou os da lista (":free" primeiro, sem embedding/áudio/etc.)."""
+    if fixos:
+        return list(fixos)[:n]
+    try:
+        ids = [m["id"] for m in resposta.json().get("data", []) if isinstance(m, dict) and m.get("id")]
+    except Exception:
+        return []
+    ids = [i for i in ids if not NAO_E_CHAT.search(i)]
+    return (sorted(ids, key=lambda i: not i.endswith(":free")))[:n]
+
+
+def _confirmar_no_chat(url, hdr, chave, fixos, resposta, post) -> dict:
+    candidatos = _modelos_para_teste(fixos, resposta)
+    if not candidatos:
+        return {"ok": None, "estado": "desconhecida", "detalhe": "a lista de modelos é pública e não deu modelo para testar"}
+    st = None
+    for modelo in candidatos:
+        try:
+            st = post(url + "/chat/completions", headers=hdr, timeout=30,
+                      json={"model": modelo, "max_tokens": 1, "messages": [{"role": "user", "content": "oi"}]}).status_code
+        except Exception as e:
+            return {"ok": None, "estado": "sem_rede", "detalhe": _limpo(e, chave)[:120]}
+        if st == 200:
+            return {"ok": True, "estado": "valida", "detalhe": ""}
+        if st in (401, 403):
+            return {"ok": False, "estado": "recusada", "detalhe": f"o provedor recusou a chave (HTTP {st})"}
+        if st == 429:
+            return {"ok": None, "estado": "limite", "detalhe": "no limite agora; a chave em si não foi recusada"}
+    return {"ok": None, "estado": "desconhecida", "detalhe": f"não deu para confirmar (HTTP {st})"}
 
 
 def verificar_todas(llm, db, agora=time.time, get=requests.get, post=requests.post) -> dict:

@@ -471,8 +471,8 @@ async function resultados(){
 let POSTS=[];
 function desenharPosts(){
   const q=($('busca-posts').value||'').toLowerCase(),p=POSTS.filter(x=>!q||`${x.titulo} ${x.tema}`.toLowerCase().includes(q));
-  $('res-posts').innerHTML='<tr><th>Quando</th><th>Título</th><th>Tema</th><th class="n">Views</th><th class="n">Curtidas</th></tr>'+
-    p.map(x=>`<tr><td>${new Date(x.postado*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>`:esc(x.titulo)}</td><td class="apagado">${esc(x.tema)}</td><td class="n">${x.views==null?'—':fmt(x.views)}</td><td class="n">${x.likes==null?'—':fmt(x.likes)}</td></tr>`).join('')||'<tr><td class="vazio" colspan="5">Nenhum post encontrado.</td></tr>';
+  const linhas=p.map(x=>`<tr><td>${new Date(x.postado*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td><td>${x.link?`<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.titulo)}</a>`:esc(x.titulo)}</td><td class="apagado">${esc(x.tema)}</td><td class="n">${x.views==null?'—':fmt(x.views)}</td><td class="n">${x.likes==null?'—':fmt(x.likes)}</td></tr>`).join('');
+  $('res-posts').innerHTML='<tr><th>Quando</th><th>Título</th><th>Tema</th><th class="n">Views</th><th class="n">Curtidas</th></tr>'+(linhas||'<tr><td class="vazio" colspan="5">Nenhum post encontrado.</td></tr>');
 }
 $('busca-posts').oninput=desenharPosts;
 $('bt-csv').onclick=()=>{

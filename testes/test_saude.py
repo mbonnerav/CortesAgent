@@ -27,6 +27,8 @@ def get_de(status=200, erro=None):
     def get(url, headers=None, timeout=None):
         if erro:
             raise erro
+        if headers and "invalida" in headers.get("Authorization", ""):
+            return Resp(401)          # provedor normal: chave inválida é recusada
         return Resp(status)
     return get
 
@@ -82,12 +84,14 @@ def test_verificar_todas_grava_estado_uma_vez_por_provedor_e_pausa_a_recusada(tm
 
     def get(url, headers=None, timeout=None):
         chamadas.append(url)
-        return Resp(401 if "b.test" in url else 200)
+        if "b.test" in url or "invalida" in (headers or {}).get("Authorization", ""):
+            return Resp(401)
+        return Resp(200)
     llm = LLMFalso()
     verificar_todas(llm, db, agora=lambda: 5000.0, get=get)
     est = db.get("saude_chaves")
     assert est["a"]["estado"] == "valida" and est["b"]["estado"] == "recusada" and est["a"]["quando"] == 5000.0
-    assert len(chamadas) == 2
+    assert {u.split('/')[2] for u in chamadas} == {"a.test", "b.test"}
     assert llm.pausados == [("b", "chave recusada")]
 
 
@@ -105,3 +109,46 @@ def test_painel_chaves_ok_quando_todas_validas(tmp_path):
     DB(tmp_path / "dados" / "agente.db").set("saude_chaves", {"groq": {"estado": "valida", "detalhe": "", "quando": 1.0}})
     item = next(i for i in Dados(tmp_path).saude() if i["id"] == "chaves_ia")
     assert item["nivel"] == "ok"
+
+
+class RespLista(Resp):
+    def json(self):
+        return {"data": [{"id": "modelo-a"}, {"id": "outro:free"}]}
+
+
+def get_publico(url, headers=None, timeout=None):
+    return RespLista(200)                     # /models público: responde 200 até para chave inválida
+
+
+def post_de(status, vistos=None):
+    def post(url, headers=None, timeout=None, json=None):
+        if vistos is not None:
+            vistos.append(json["model"])
+        return Resp(status)
+    return post
+
+
+def test_lista_publica_com_chave_falsa_nao_e_valida():
+    r = _testar(P, "falsa", get=get_publico, post=post_de(401))
+    assert r["estado"] == "recusada" and r["ok"] is False
+
+
+def test_lista_publica_com_chave_boa_confirma_no_chat_e_prefere_modelo_free():
+    vistos = []
+    r = _testar(P, "boa", get=get_publico, post=post_de(200, vistos))
+    assert r["estado"] == "valida" and vistos == ["outro:free"]
+
+
+def test_lista_publica_429_e_limite_e_erro_estranho_e_desconhecida():
+    assert _testar(P, "k", get=get_publico, post=post_de(429))["estado"] == "limite"
+    assert _testar(P, "k", get=get_publico, post=post_de(400))["estado"] == "desconhecida"
+
+
+def test_lista_publica_pula_modelo_que_nao_e_de_chat():
+    vistos = []
+
+    def post(url, headers=None, timeout=None, json=None):
+        vistos.append(json["model"])
+        return Resp(404 if len(vistos) == 1 else 403)
+    r = _testar(P, "falsa", get=get_publico, post=post)
+    assert r["estado"] == "recusada" and len(vistos) == 2
