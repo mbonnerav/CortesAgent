@@ -139,8 +139,8 @@ def verificar(db, cdb, cfg, ia, pastas, ler_comentarios=True):
     for r in rows:
         if not tem_continuacao(cfg, r["dur_fonte"], r["fim_seg"]):
             continue
-        likes = (db.q("SELECT likes FROM cortes WHERE id=?", r["corte_id"]) or [{}])[0].get("likes") \
-            if r["corte_id"] else None
+        origem = db.q("SELECT likes FROM cortes WHERE id=?", r["corte_id"]) if r["corte_id"] else []
+        likes = origem[0]["likes"] if origem else None
         motivo = motivo_meta(cfg, r["views"], likes)
         if not motivo and ler_comentarios and r["tiktok_id"]:
             try:
