@@ -268,6 +268,11 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
     <div class="bloco" style="margin-bottom:1rem"><h2>Chaves de IA grátis</h2>
       <p class="apagado peq" style="margin-top:0">Cada provedor dá uma cota gratuita para a chave que você criar. Quanto mais chaves, menos o agente espera. A chave é guardada no arquivo .env do seu PC e nunca aparece aqui depois de salva.</p>
       <div id="chaves"></div></div>
+    <div class="bloco" style="margin-bottom:1rem"><h2>Porta única de IA</h2>
+      <p class="apagado peq" style="margin-top:0">Use o rodízio de IAs grátis em qualquer programa do seu PC que aceite a interface da OpenAI: troque o endereço (base URL) e a chave. Só funciona neste computador.</p>
+      <div class="linha-acoes"><span class="etq">Endereço</span><input type="text" id="porta-url" readonly style="flex:1;min-width:14rem"><button class="btn" id="bt-copia-url">Copiar</button></div>
+      <div class="linha-acoes" style="margin-top:.5rem"><span class="etq">Chave</span><input type="password" id="porta-chave" readonly style="flex:1;min-width:14rem"><button class="btn" id="bt-copia-chave">Copiar</button></div>
+      <p class="apagado peq" style="margin-bottom:0">Modelos: <b>auto</b> (qualquer), <b>auto:forte</b> (só os fortes) ou o nome de um modelo da lista. A chave aparece depois que o agente liga pela primeira vez.</p></div>
     <div class="grade">
       <div class="bloco"><h2>Cota de hoje</h2><div class="checks" id="ias"></div></div>
       <div class="pilha">
@@ -439,6 +444,7 @@ $('bt-foco').onclick=async()=>{await acao({acao:'temas_fora_do_foco'});assuntos(
 async function ias(){
   const r=await get('/api/ias');
   $('ias').innerHTML=r.vagas.length?r.vagas.map(v=>`<div class="chk"><i class="${v.livre?'':'aviso'}"></i><b>${v.forte?'★ ':''}${esc(v.vaga.split(':')[0])}</b><div>${esc(v.vaga.split(':').slice(1).join(':'))}: ${v.livre?'livre':`no limite até ${esc(v.volta_hora)}${v.motivo?` (${esc(v.motivo)})`:''}`}<div class="dica">${fmt(v.usos_dia)} chamadas, ${fmt(v.tokens_dia)} tokens hoje</div></div></div>`).join(''):'<p class="vazio">Nenhuma chamada de IA registrada ainda.</p>';
+  $('porta-url').value=r.porta.url;$('porta-chave').value=r.porta.chave||'';
   const ROT={sem_chave:'sem chave',nao_testada:'chave salva (não testada)',valida:'chave válida',recusada:'chave RECUSADA',limite:'no limite agora',sem_rede:'sem resposta',desconhecida:'não deu para confirmar'};
   $('chaves').innerHTML=r.catalogo.map(p=>`<div class="chave-ia" data-prov="${esc(p.nome)}" data-indice="${p.proximo_indice}" style="padding:.7rem 0;border-top:1px solid var(--linha)">
     <div class="linha-acoes"><b>${esc(p.nome)}</b>${p.chaves.map(c=>`<span class="etq ${['recusada','sem_chave'].includes(c.estado)?'alerta':'nota'}">${c.indice>1?'chave '+c.indice+': ':''}${ROT[c.estado]||esc(c.estado)}${c.modelos?` · ${c.modelos} modelos`:''}</span>`).join('')}${p.velho?'<span class="etq alerta">dados com mais de 60 dias, confira o site</span>':''}${p.usos_dia?`<span class="etq">${fmt(p.usos_dia)} chamadas hoje</span>`:''}</div>
@@ -448,6 +454,9 @@ async function ias(){
   $('provs').innerHTML=r.provedores.map(p=>`<li><b>${esc(p.nome)}</b>: ${p.tem_chave?'<span style="color:var(--ok)">chave configurada</span>':'<span class="apagado">sem chave no .env (pulado)</span>'}</li>`).join('');
 }
 
+const copiar=(id,msg)=>navigator.clipboard.writeText($(id).value).then(()=>aviso(msg),()=>aviso('Não consegui copiar; selecione e use Ctrl+C',true));
+$('bt-copia-url').onclick=()=>copiar('porta-url','Endereço copiado');
+$('bt-copia-chave').onclick=()=>copiar('porta-chave','Chave copiada');
 $('chaves').addEventListener('click',async e=>{
   const b=e.target.closest('button[data-a]');if(!b)return;
   const card=b.closest('.chave-ia'),campo=card.querySelector('input'),provedor=card.dataset.prov;

@@ -9,6 +9,7 @@ Veja docs/decisoes/ADR-002-segredos-fora-do-codigo.md.
 """
 import os
 import re
+import secrets
 from pathlib import Path
 
 import yaml
@@ -59,6 +60,16 @@ def gravar_env(base, nome: str, valor: str) -> None:
     tmp = arq.with_name(".env.tmp")
     tmp.write_text("\n".join(nova) + "\n", encoding="utf-8")
     tmp.replace(arq)
+
+
+def garantir_chave_porta(base) -> str:
+    """Chave única da porta de IA (MBTAKE_API_KEY): gera na primeira vez e guarda no .env."""
+    atual = (chaves_do_ambiente(base).get("MBTAKE_API_KEY") or "").strip()
+    if atual:
+        return atual
+    nova = secrets.token_urlsafe(24)
+    gravar_env(base, "MBTAKE_API_KEY", nova)
+    return nova
 
 
 def chaves_do_ambiente(base) -> dict:

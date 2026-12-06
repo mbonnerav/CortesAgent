@@ -42,6 +42,10 @@ class IAEsgotada(RuntimeError):
         super().__init__(f"IAs de nível '{nivel}' esgotadas até {hora}")
 
 
+class ModeloDesconhecido(ValueError):
+    """O modelo pedido não está em nenhuma vaga do rodízio."""
+
+
 class PedidoGrande(RuntimeError):
     """Nenhum modelo do nível pedido tem janela de contexto para este pedido."""
 
@@ -188,8 +192,14 @@ class LLM:
         return min(self.cota.pausa_ate(self._id(v)) for v in vs)
 
     # ------------------------------------------------------------------ chamada
-    def chat_json(self, sistema, usuario, temp=0.4, nivel="forte") -> Resposta:
+    def chat_json(self, sistema, usuario, temp=0.4, nivel="forte", modelo=None, json_mode=True) -> Resposta:
+        """json_mode=False devolve Resposta({"texto": ...}) em vez de um JSON; `modelo` ("prov:modelo" ou só o id)
+        fixa a escolha entre as vagas do rodízio."""
         elegiveis = self._elegiveis(nivel)
+        if modelo:
+            elegiveis = [v for v in self._elegiveis("qualquer") if modelo in (v["modelo"], self._id(v))]
+            if not elegiveis:
+                raise ModeloDesconhecido(f"modelo '{modelo}' não está no rodízio")
         if not elegiveis:
             raise IAEsgotada(self.agora() + PAUSA_CHAVE, nivel)
         tokens = estimar_tokens(sistema, usuario)
@@ -217,23 +227,27 @@ class LLM:
             if nunca_cabe(livres[0]["limites"], tokens):
                 log.info("Pedido de ~%d tokens passa do limite publicado de %s; o provedor pode recusar",
                          tokens, livres[0]["prov"])
-            res = self._tentar(livres[0], sistema, usuario, temp)
+            res = self._tentar(livres[0], sistema, usuario, temp, json_mode)
             if res is not None:
                 return res
             tentadas.add(self._id(livres[0]))
 
-    def _tentar(self, v, sistema, usuario, temp):
+    def _tentar(self, v, sistema, usuario, temp, json_mode=True):
         t0 = self.agora()
-        r = self._tentar_http(v, sistema, usuario, temp)
+        r = self._tentar_http(v, sistema, usuario, temp, json_mode)
         self.desempenho.registrar(self._id(v), r is not None, int((self.agora() - t0) * 1000))
         return r
 
-    def _tentar_http(self, v, sistema, usuario, temp):
+    def _tentar_http(self, v, sistema, usuario, temp, json_mode=True):
         vid = self._id(v)
-        body = {"model": v["modelo"], "temperature": temp,
-                "messages": [{"role": "system", "content": sistema + " Responda SOMENTE com JSON válido."},
-                             {"role": "user", "content": usuario}],
-                "response_format": {"type": "json_object"}}
+        msgs = [{"role": "user", "content": usuario}]
+        if json_mode:
+            body = {"model": v["modelo"], "temperature": temp,
+                    "messages": [{"role": "system", "content": sistema + " Responda SOMENTE com JSON válido."}] + msgs,
+                    "response_format": {"type": "json_object"}}
+        else:
+            body = {"model": v["modelo"], "temperature": temp,
+                    "messages": ([{"role": "system", "content": sistema}] if sistema else []) + msgs}
         if "gpt-oss" in v["modelo"] and v["prov"].startswith("groq"):
             body["reasoning_effort"] = "low"
         hdr = {"Authorization": f"Bearer {v['chave']}"}
@@ -279,8 +293,13 @@ class LLM:
         try:
             corpo = r.json()
             txt = corpo["choices"][0]["message"]["content"] or ""
-            m = re.search(r"\{.*\}", txt, re.S)
-            dados = json.loads(m.group(0) if m else txt)
+            if json_mode:
+                m = re.search(r"\{.*\}", txt, re.S)
+                dados = json.loads(m.group(0) if m else txt)
+            elif txt.strip():
+                dados = {"texto": txt}
+            else:
+                raise ValueError("resposta vazia")
         except Exception:
             self.cota.pausar(vid, agora + PAUSA_JSON, "resposta sem JSON")
             return None

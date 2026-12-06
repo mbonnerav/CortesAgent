@@ -90,3 +90,26 @@ def test_ias_nunca_contem_a_chave(base):
     config.gravar_env(base, "GROQ_API_KEY", SEGREDO)
     config.gravar_env(base, "GROQ_API_KEY_2", SEGREDO + "2")
     assert SEGREDO not in json.dumps(Dados(base).ias(), default=str)
+
+
+def test_porta_aparece_no_painel_local_com_a_chave(base):
+    config.gravar_env(base, "MBTAKE_API_KEY", "chave-da-porta")
+    p = Dados(base).ias()["porta"]
+    assert p["url"].endswith(":8767/v1") and p["chave"] == "chave-da-porta"
+
+
+def test_acesso_remoto_nao_recebe_a_chave_da_porta(base):
+    import http.client, threading
+    from cortes.painel import servidor
+    config.gravar_env(base, "MBTAKE_API_KEY", "chave-da-porta")
+    servidor.TOKEN = "token-remoto"
+    try:
+        s = servidor.servir(base, porta=0)
+        threading.Thread(target=lambda: s.serve_forever(poll_interval=0.02), daemon=True).start()
+        c = http.client.HTTPConnection("127.0.0.1", s.server_address[1], timeout=10)
+        c.request("GET", "/api/ias?k=token-remoto", headers={"Host": "x.trycloudflare.com"})
+        corpo = c.getresponse().read().decode()
+        s.shutdown()
+    finally:
+        servidor.TOKEN = None
+    assert "chave-da-porta" not in corpo

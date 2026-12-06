@@ -84,7 +84,10 @@ def criar_handler(base):
                     kw = {p: qs[p][0] for p in params if p in qs and qs[p][0]}
                     if "so_importantes" in kw:
                         kw["so_importantes"] = kw["so_importantes"] == "1"
-                    return self._json(getattr(dados, metodo)(**kw))
+                    res = getattr(dados, metodo)(**kw)
+                    if TOKEN and isinstance(res, dict) and isinstance(res.get("porta"), dict):
+                        res["porta"] = dict(res["porta"], chave="")  # acesso remoto nunca recebe a chave da porta
+                    return self._json(res)
                 self.send_error(404)
             except (ConnectionError, BrokenPipeError):
                 pass

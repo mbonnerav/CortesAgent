@@ -156,3 +156,46 @@ def test_max_modelos_corta_o_que_foi_descoberto_deixando_os_fortes(tmp_path):
     m = Mundo(tmp_path, cat, {"N_API_KEY": "k"}, modelos={"n": ["a-fraco", "b-fraco", "gpt-oss-120b"]})
     assert "gpt-oss-120b" in [v["modelo"] for v in m.llm().vagas()]
     assert len(m.llm().vagas()) == 2
+
+
+# ---- modo texto e modelo escolhido (usados pela porta HTTP) ----
+class RespTexto(Resp):
+    pass
+
+
+def test_modo_texto_nao_forca_json_e_devolve_o_texto(tmp_path):
+    m = Mundo(tmp_path, {"n": prov("n")}, {"N_API_KEY": "k"}, modelos={"n": ["gpt-oss-120b"]})
+    corpos = []
+
+    def post(url, json=None, timeout=None, headers=None):
+        corpos.append(json)
+        return Resp(200, {"choices": [{"message": {"content": "olá, mundo"}}], "usage": {"total_tokens": 7}})
+    m.post = post
+    r = m.llm().chat_json("seja breve", "oi", json_mode=False)
+    assert r.dados == {"texto": "olá, mundo"}
+    assert "response_format" not in corpos[0] and "JSON" not in corpos[0]["messages"][0]["content"]
+
+
+def test_modo_json_continua_igual(tmp_path):
+    m = Mundo(tmp_path, {"n": prov("n")}, {"N_API_KEY": "k"}, modelos={"n": ["gpt-oss-120b"]})
+    corpos = []
+    post0 = m.post
+    m.post = lambda url, json=None, timeout=None, headers=None: (corpos.append(json), post0(url, json=json, headers=headers))[1]
+    assert m.llm().chat_json("s", "u").dados == {"ok": True}
+    assert corpos[0]["response_format"] == {"type": "json_object"}
+
+
+def test_modelo_pedido_restringe_as_vagas(tmp_path):
+    cat = {"a": prov("a"), "b": prov("b")}
+    m = Mundo(tmp_path, cat, {"A_API_KEY": "a", "B_API_KEY": "b"}, modelos={"a": ["gpt-oss-120b"], "b": ["gpt-oss-120b", "fraquinho"]})
+    m.llm().chat_json("s", "u", modelo="b:fraquinho")
+    assert m.chamadas[-1][:2] == ("b", "fraquinho")
+    m.llm().chat_json("s", "u", modelo="gpt-oss-120b")
+    assert m.hosts()[-1] == "a"
+
+
+def test_modelo_que_nao_existe_levanta_ModeloDesconhecido(tmp_path):
+    from cortes.servicos.llm import ModeloDesconhecido
+    m = Mundo(tmp_path, {"n": prov("n")}, {"N_API_KEY": "k"}, modelos={"n": ["gpt-oss-120b"]})
+    with pytest.raises(ModeloDesconhecido):
+        m.llm().chat_json("s", "u", modelo="nao-existe")

@@ -101,3 +101,9 @@ def test_gravar_env_recusa_quebra_de_linha_valor_vazio_e_nome_ruim(tmp_path, nom
 def test_gravar_env_tira_espacos_das_pontas(tmp_path):
     config.gravar_env(tmp_path, "K_API_KEY", "  abc  ")
     assert config.ler_env(tmp_path / ".env")["K_API_KEY"] == "abc"
+
+
+def test_garantir_chave_da_porta_gera_uma_vez_e_reaproveita(tmp_path):
+    a = config.garantir_chave_porta(tmp_path)
+    assert len(a) >= 24 and config.ler_env(tmp_path / ".env")["MBTAKE_API_KEY"] == a
+    assert config.garantir_chave_porta(tmp_path) == a

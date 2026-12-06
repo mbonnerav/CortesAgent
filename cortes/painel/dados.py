@@ -210,7 +210,10 @@ class Dados:
         provs = [{"nome": p.get("nome"), "tem_chave": bool((p.get("chave") or "").strip())
                   or (p.get("nome") == "groq" and bool((self.cfg().get("groq_api_key") or "").strip()))}
                  for p in ((self.cfg().get("ia") or {}).get("provedores") or [])]
+        from cortes.servicos.porta import PORTA
+        chave = cfg_mod.chaves_do_ambiente(self.base).get("MBTAKE_API_KEY") or ""
         return {"vagas": out, "provedores": provs, "catalogo": self._catalogo_ias(),
+                "porta": {"url": f"http://127.0.0.1:{PORTA}/v1", "chave": chave},
                 "qualidade": por_ia(self.q("SELECT views, ia_modelos FROM cortes WHERE views IS NOT NULL"))}
 
     def _catalogo_ias(self):

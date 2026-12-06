@@ -685,6 +685,19 @@ def auto_manutencao(db):
             log.warning("Não consegui reiniciar o painel: %s", e)
 
 
+def ligar_porta_de_ia(ia):
+    """Porta única de IA (http://127.0.0.1:8767/v1) com a chave MBTAKE_API_KEY do .env. Mesmo rodízio do agente."""
+    import threading
+    from cortes.servicos import porta
+    try:
+        chave = config.garantir_chave_porta(BASE)
+        srv = porta.servir(ia.llm, chave)
+        threading.Thread(target=srv.serve_forever, daemon=True, name="porta-ia").start()
+        log.info("🔌 Porta única de IA em http://127.0.0.1:%d/v1 (a chave está no painel, aba IAs)", porta.PORTA)
+    except OSError as e:
+        log.warning("Porta de IA indisponível (%s); o agente segue normalmente.", e)
+
+
 def garantir_dependencias():
     import subprocess
     ok = subprocess.run([sys.executable, "-c", "import cv2; cv2.CascadeClassifier"], capture_output=True).returncode == 0
@@ -702,6 +715,7 @@ def main():
     auto_manutencao(db)
     checar_ytdlp()
     ia = IA(cfg, db)
+    ligar_porta_de_ia(ia)
     for t in (cfg.get("temas_iniciais") or []) + (cfg.get("temas_visuais") or []):
         db.add_tema(t, "inicial")
     for c in cfg.get("canais") or []:
