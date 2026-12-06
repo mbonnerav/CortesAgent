@@ -1,0 +1,55 @@
+# Provedores de IA com plano gratuito. Um bloco por provedor.
+# Regra: só entra o que fala o formato OpenAI e foi conferido na página oficial (verificado_em).
+# Fora, de propósito (conferido em 06/12/2026):
+#   GitHub Models  — descontinuado em 30/07/2026
+#   Mistral        — plano grátis não inclui API (as chamadas dão erro 402)
+#   Cloudflare     — URL depende do ID da conta e a lista de modelos de chat não foi confirmada
+# Os limites abaixo são os do plano GRATUITO; o que o provedor não publica fica de fora e o agente
+# aprende pelos cabeçalhos x-ratelimit das respostas.
+
+groq:
+  url: "https://api.groq.com/openai/v1"
+  env: GROQ_API_KEY
+  link_chave: "https://console.groq.com/keys"
+  verificado_em: "2026-12-06"
+  contexto_padrao: 131072          # conferido para gpt-oss-120b e llama-3.3-70b
+  max_modelos: 6
+  limites: {rpm: 30, rpd: 1000, tpm: 8000, tpd: 200000}   # gpt-oss-120b e 20b; confirme a aba "Free Plan" no site
+  aviso: "Limite de 8.000 tokens por minuto no plano grátis: pedido maior que isso nunca passa. Termos de uso comercial não conferidos."
+
+cerebras:
+  url: "https://api.cerebras.ai/v1"
+  env: CEREBRAS_API_KEY
+  link_chave: "https://cloud.cerebras.ai/"
+  verificado_em: "2026-12-06"
+  contexto_padrao: 64000           # contexto do nível grátis (65k no gpt-oss-120b, 64k no qwen)
+  max_modelos: 4
+  limites: {rpm: 5, tpm: 90000, tpd: 1000000}   # gpt-oss-120b no teste grátis
+  aviso: "Não há plano gratuito permanente: são US$ 5 de crédito de teste, que expiram em 30 dias. Depois disso a chave só funciona com pagamento."
+
+gemini:
+  url: "https://generativelanguage.googleapis.com/v1beta/openai"
+  env: GEMINI_API_KEY
+  link_chave: "https://aistudio.google.com/apikey"
+  verificado_em: "2026-12-06"
+  gratis_regex: "gemini-.*flash"
+  max_modelos: 3
+  aviso: "No nível gratuito o Google pode usar suas entradas e saídas para melhorar produtos, e pessoas podem revisá-las. Os limites por modelo só aparecem no painel do AI Studio; o agente aprende pelos erros 429."
+
+openrouter:
+  url: "https://openrouter.ai/api/v1"
+  env: OPENROUTER_API_KEY
+  link_chave: "https://openrouter.ai/keys"
+  verificado_em: "2026-12-06"
+  gratis_regex: ":free$"
+  max_modelos: 6
+  limites: {rpm: 20, rpd: 50}      # 1000 por dia se você já comprou pelo menos 10 créditos
+  aviso: "Só modelos terminados em :free (nunca gera cobrança). Saldo negativo pode dar erro 402 até nos modelos grátis. A política de dados depende do provedor que atende."
+
+nvidia:
+  url: "https://integrate.api.nvidia.com/v1"
+  env: NVIDIA_API_KEY
+  link_chave: "https://build.nvidia.com/"
+  verificado_em: "2026-12-06"
+  max_modelos: 4
+  aviso: "O site diz 'inferência grátis', mas limites e termos não estão publicados nas páginas conferidas. Lista de modelos pelo endpoint /models não confirmada."
