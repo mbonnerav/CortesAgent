@@ -9,7 +9,7 @@ groq_api_key: "${GROQ_API_KEY}"   # valor fica no .env
 tiktok:
   usuario: "mbtake99"
   sessionid: "${TIKTOK_SESSIONID}"   # valor fica no .env
-  sec_uid: "MS4wLjABAAAAKJcysQ3AGOxyKeEFTserxchdUcQ2KEk0ZzxBuwND8fjz-jiZtTwmPLDiLWJtSlht"
+  sec_uid: "${TIKTOK_SEC_UID}"   # valor fica no .env (opcional; vazio = descobre sozinho)
   # Cookies para o yt-dlp ler o perfil/comentários (ordem: navegador > arquivo > sessionid acima)
   cookies_navegador: ""          # ex.: "firefox" ou "edge" (o Chrome aberto costuma bloquear a leitura)
   cookies_arquivo: "cookies_tiktok.txt"  # cookies.txt formato Netscape, na pasta do agente
