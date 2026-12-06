@@ -61,10 +61,11 @@ def avisar_e_guardar(db, cfg):
             Acoes(BASE).a_backup({})
         except Exception as e:
             log.warning("Backup automático falhou: %s", e)
-    topico = config.chaves_do_ambiente(BASE).get("NTFY_TOPIC", "")
-    if topico and a_cada(db, "ult_avisos", 0.25):
+    env = config.chaves_do_ambiente(BASE)
+    topico, wa = env.get("NTFY_TOPIC", ""), avisos.whatsapp_do_env(env)
+    if (topico or wa) and a_cada(db, "ult_avisos", 0.25):
         try:
-            avisos.avisar_alertas(avisos.Avisador(db, topico), Dados(BASE).alertas())
+            avisos.avisar_alertas(avisos.Avisador(db, topico, whatsapp=wa), Dados(BASE).alertas())
         except Exception as e:
             log.warning("Aviso no celular falhou: %s", e)
 

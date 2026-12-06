@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from cortes.db import DB  # noqa: E402
-from cortes.servicos.avisos import Avisador, avisar_alertas, enviar  # noqa: E402
+from cortes.servicos.avisos import Avisador, avisar_alertas, enviar, enviar_todos, enviar_whatsapp  # noqa: E402
 
 
 class R:
@@ -69,6 +69,51 @@ def test_sem_topico_avisador_desligado(tmp_path):
     assert not av.ligado and av.avisar("k", "a", "b") is False
 
 
+class Get:
+    def __init__(self, status=200, erro=None):
+        self.chamadas, self.status, self.erro = [], status, erro
+
+    def __call__(self, url, params=None, timeout=None):
+        if self.erro:
+            raise self.erro
+        self.chamadas.append(params)
+        return R(self.status)
+
+
+def test_whatsapp_envia_numero_chave_e_texto():
+    g = Get()
+    assert enviar_whatsapp("+5511999998888", "123456", "Falhou", "Postagem não confirmada", get=g)
+    assert g.chamadas[0]["phone"] == "+5511999998888" and g.chamadas[0]["apikey"] == "123456"
+    assert "Postagem não confirmada" in g.chamadas[0]["text"]
+
+
+def test_whatsapp_sem_dados_ou_rede_fora_nao_levanta():
+    g = Get()
+    assert enviar_whatsapp("", "k", "a", "b", get=g) is False and enviar_whatsapp("+55", "", "a", "b", get=g) is False
+    assert g.chamadas == []
+    assert enviar_whatsapp("+55", "k", "a", "b", get=Get(erro=ConnectionError("chave=k"))) is False
+    assert enviar_whatsapp("+55", "k", "a", "b", get=Get(status=500)) is False
+
+
+def test_avisador_so_com_whatsapp_fica_ligado_e_respeita_cooldown(tmp_path):
+    g, t = Get(), [1000.0]
+    av = Avisador(DB(tmp_path / "a.db"), "", whatsapp=("+55", "k"), get=g, agora=lambda: t[0])
+    assert av.ligado and av.avisar("k", "A", "b") and not av.avisar("k", "A", "b") and len(g.chamadas) == 1
+
+
+def test_um_canal_falhar_nao_perde_o_aviso(tmp_path):
+    g = Get()
+    av = Avisador(DB(tmp_path / "a.db"), "t", post=Post(status=500), whatsapp=("+55", "k"), get=g)
+    assert av.avisar("k", "A", "b") and len(g.chamadas) == 1
+
+
+def test_enviar_todos_usa_os_canais_do_env():
+    p, g = Post(), Get()
+    assert enviar_todos({"NTFY_TOPIC": "t", "WHATSAPP_NUMERO": "+55", "WHATSAPP_APIKEY": "k"}, "A", "b", post=p, get=g)
+    assert len(p.chamadas) == 1 and len(g.chamadas) == 1
+    assert enviar_todos({}, "A", "b", post=p, get=g) is False
+
+
 def test_vigia(tmp_path, monkeypatch):
     import os, vigia
     (tmp_path / "logs").mkdir(); (tmp_path / "tmp").mkdir()
@@ -76,7 +121,7 @@ def test_vigia(tmp_path, monkeypatch):
     (tmp_path / ".env").write_text("NTFY_TOPIC=abc\n", encoding="utf-8")
     monkeypatch.setattr(vigia, "base", tmp_path)
     enviados = []
-    f = lambda t, ti, tx, p=4, **k: enviados.append(ti) or True
+    f = lambda env, ti, tx, p=4, **k: enviados.append(ti) or True
     agora = os.path.getmtime(log)
     assert vigia.main(lambda: agora + 60, f) == "ok"
     assert vigia.main(lambda: agora + 3600, f) == "avisou"
