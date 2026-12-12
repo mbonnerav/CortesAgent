@@ -15,15 +15,16 @@ tiktok:
   cookies_arquivo: "cookies_tiktok.txt"  # cookies.txt formato Netscape, na pasta do agente
   aprovacao_manual: false       # true = nada posta sem você aprovar no painel
   postar_automatico: true        # false = só gera os cortes na pasta "prontos"
+  capa: false                    # capa própria trava o botão Publicar (desde 08/12); false = TikTok usa o 1º quadro
   navegador: "chrome"            # chrome ou edge
   max_posts_por_dia: 3           # mais que isso aumenta risco de bloqueio
   intervalo_min_entre_posts_h: 3.5 # espaçamento mínimo entre posts (horas)
   horario_inicio: 11              # só posta entre 9h...
   horario_fim: 23                # ...e 23h
-  hashtags_fixas: "#GTA6 #GTAVI #cortes"
+  hashtags_fixas: "#cortes #fyp"   # só quando o tema não tem nicho (cada nicho tem as suas)
 
 # 3) Canais do YouTube que você quer cortar sempre (pode deixar vazio)
-temas_visuais: []               # desligado: canal focado em GTA 6
+temas_visuais: []               # desligado
                                 # (antigos: primitive building, construção do zero, timelapse...)
 
 canais_bloqueados:               # canais que nunca usar (direitos autorais)
@@ -51,6 +52,27 @@ temas_iniciais:
   - "casas assombradas investigação"
   - "mistérios do Brasil"
   - "caçadores de lendas"
+  # Mistérios da humanidade e do universo
+  - "mistérios da humanidade sem explicação"
+  - "civilizações antigas mistério"
+  - "segredos das pirâmides do Egito"
+  - "mistérios do universo"
+  - "buraco negro curiosidades"
+  - "segredos do espaço que a NASA descobriu"
+  - "vida fora da Terra mistério"
+  # Bistecone
+  - "Bistecone"
+  - "Bistecone live"
+  - "Bistecone terror"
+  - "Bistecone RP"
+  # Musculação
+  - "musculação podcast"
+  - "Renato Cariani"
+  - "Leo Stronda"
+  - "Paulo Muzy"
+  - "Balestrin musculação"
+  - "fisiculturismo bastidores"
+  - "academia história de transformação"
 
 # 5) Comportamento
 agente:
@@ -58,25 +80,59 @@ agente:
   # peso = fatia dos cortes novos. fonte_precisa = o vídeo do YouTube tem que falar disso (título/descrição/tags).
   # Ver docs/decisoes/ADR-005-nichos.md
   nichos:
+    # A ordem importa: o tema entra no PRIMEIRO nicho que combinar.
+    - nome: "Bistecone"
+      peso: 0.30
+      grupos:
+        - ["bistecone"]
+      fonte_precisa: ["bistecone"]
+      hashtags: "#bistecone #cortesbistecone #terror #cortes"
+      descricao: "Cortes do Bistecone: momentos engraçados das lives, sustos em jogos de terror, RP e reações."
+    - nome: "Mistérios"
+      peso: 0.35
+      grupos:
+        - ["mistério", "misterio", "lenda", "assombr", "paranormal", "sobrenatural", "inexplic", "desaparec",
+           "fantasma", "ovni", "enigma", "ritual", "amaldiço", "caçadores de lendas", "universo", "espaço",
+           "buraco negro", "galáxia", "galaxia", "nasa", "planeta", "alien", "extraterrestre", "fora da terra",
+           "civiliza", "pirâmide", "piramide", "egito", "atlântida", "atlantida", "humanidade"]
+      excluir: ["gta", "jogo", "game", "gameplay", "minecraft", "roblox", "free fire", "fortnite", "bistecone"]
+      fonte_precisa: ["mistério", "misterio", "lenda", "assombr", "paranormal", "sobrenatural", "inexplic",
+                      "desaparec", "fantasma", "ovni", "enigma", "ritual", "caso", "universo", "espaço", "buraco negro",
+                      "galáxia", "nasa", "planeta", "alien", "extraterrestre", "civiliza", "pirâmide", "egito",
+                      "atlântida", "humanidade"]
+      hashtags: "#misterio #universo #curiosidades #cortes"
+      visual: "misterio"           # vinheta, cor fria, granulado e gancho em caixa vermelha
+      estilo_ia: |
+        - Escolha o momento da REVELAÇÃO do fato estranho, o detalhe que ninguém explica, a pergunta que fica no ar.
+        - O corte começa NO fato estranho, nunca na apresentação ou na introdução do youtuber.
+        - TEXTO_TOPO é o gancho grande da tela: afirmação chocante ou pergunta, até 7 palavras, sem entregar a
+          resposta. Ex.: "ISSO NÃO DEVERIA EXISTIR", "A NASA NÃO SABE EXPLICAR ISSO", "NINGUÉM VOLTOU DESSE LUGAR",
+          "O QUE ACHARAM DENTRO DA PIRÂMIDE?".
+        - Se der, termine ANTES da explicação final: a dúvida no ar gera comentário e pedido de parte 2.
+        - Teoria é teoria: nunca apresente especulação como fato científico.
+        - DESTAQUES: o objeto do mistério, números e palavras fortes (ex.: "PIRÂMIDE", "4500", "NUNCA", "SUMIU").
+      descricao: "Mistérios da humanidade e do universo: civilizações antigas, pirâmides, espaço, buracos negros, vida
+        fora da Terra, lendas urbanas e casos sem explicação, de youtubers brasileiros. Nada de tragédia real, crime
+        ou pessoa real acusada; teoria é apresentada como teoria, não como fato."
+    - nome: "Musculação"
+      peso: 0.20
+      grupos:
+        - ["musculação", "musculacao", "academia", "treino", "hipertrofia", "fisicultur", "bodybuilder", "shape",
+           "maromba", "bulking", "cutting", "supino", "cariani", "stronda", "muzy", "balestrin", "transformação"]
+      excluir: ["gta", "bistecone"]
+      fonte_precisa: ["musculação", "musculacao", "academia", "treino", "hipertrofia", "fisicultur", "bodybuilder",
+                      "shape", "maromba", "dieta", "cariani", "stronda", "muzy", "balestrin"]
+      hashtags: "#musculação #academia #treino #maromba #cortes"
+      descricao: "Cortes de podcasts e youtubers de musculação: histórias, bastidores do fisiculturismo, motivação,
+        treino e polêmicas da academia. Nunca incentivar anabolizante, dose de remédio ou dieta extrema."
     - nome: "GTA 6"
-      peso: 0.7
+      peso: 0.15
       grupos:
         - ["gta"]
         - ["bug", "glitch", "mistério", "misterio", "segredo", "easter egg", "lenda", "teoria", "curiosidade"]
       fonte_precisa: ["gta"]
       hashtags: "#GTA6 #GTAVI #cortes"
       descricao: "Cortes de GTA 6: bugs, easter eggs, mistérios, teorias e reações de streamers brasileiros jogando."
-    - nome: "Mistérios reais"
-      peso: 0.3
-      grupos:
-        - ["mistério", "misterio", "lenda", "assombr", "paranormal", "sobrenatural", "inexplic", "desaparec",
-           "fantasma", "ovni", "enigma", "ritual", "amaldiço", "satân", "satan", "caçadores de lendas"]
-      excluir: ["gta", "jogo", "game", "gameplay", "minecraft", "roblox", "free fire", "fortnite"]
-      fonte_precisa: ["mistério", "misterio", "lenda", "assombr", "paranormal", "sobrenatural", "inexplic",
-                      "desaparec", "fantasma", "ovni", "enigma", "ritual", "amaldiço", "satân", "satan", "caso"]
-      hashtags: "#misterio #lendasurbanas #paranormal #cortes"
-      descricao: "Cortes de mistérios da vida real: lendas urbanas, lugares assombrados, investigação paranormal, OVNIs e
-        casos sem explicação, de youtubers brasileiros. Nada de tragédia real, crime ou pessoa real acusada."
   intervalo_ciclo_min: 30
   fila_minima: 6
   cortes_por_video: 3
@@ -115,6 +171,15 @@ video:
   cortar_silencios: true          # remove pausas (ritmo de TikTok)
   silencio_max_s: 0.6             # pausa maior que isso vira jump cut
   teaser: true                    # gancho no meio? os 2-3s mais fortes vão para o começo
+  zoom_jogo: 1.0                  # gameplay: 1.0 = imagem inteira; 1.15 = um pouco mais perto (corta as laterais)
+  punch_in: 0.03                  # zoom extra nos trechos alternados (0 desliga)
+  punch_inicio: 0.05              # "soco" de zoom no começo (0 desliga)
+  moldura: true                   # gameplay num "card" com cantos arredondados e sombra sobre o fundo desfocado
+  zoom_suave: 0.035               # zoom lento contínuo em cada trecho (0 desliga)
+  efeitos: true                   # flash + whoosh na virada do teaser para o corte
+  musica: true                    # música de fundo se houver arquivos na pasta musicas/ (abaixa sozinha na fala)
+  musica_volume: 0.22             # volume da música (0.1 baixinha, 0.35 alta)
+  visual_por_nicho: true          # aplica o "visual" de cada nicho (ex.: mistério = vinheta + cor fria + granulado)
   cor_legenda: "&H0000FFFF"
 
 # 6b) Transcrição: Whisper local (CPU). Se falhar, usa a Groq como antes.

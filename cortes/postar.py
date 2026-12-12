@@ -119,10 +119,10 @@ def _post_video_robusto(page):
     log.warning("Não vi a confirmação depois do clique em Publicar.")
 
 
-def _postar_direto(cfg, arquivo, descricao):
+def _postar_direto(cfg, arquivo, descricao, capa=None):
     import tiktok_uploader.upload as U
     if not getattr(U, "_mbtake_patch", False):
-        for nome in ("_remove_split_window", "_set_interactivity", "_set_description"):
+        for nome in ("_remove_split_window", "_set_interactivity", "_set_description", "_set_cover"):
             setattr(U, nome, _com_limpeza(getattr(U, nome)))
         U._post_video = _post_video_robusto
         U._mbtake_patch = True
@@ -135,7 +135,8 @@ def _postar_direto(cfg, arquivo, descricao):
         auth = {"cookies_list": json.loads(js.read_text(encoding="utf-8"))}
     else:
         auth = {"sessionid": tk["sessionid"]}
-    falhas = U.upload_video(str(arquivo), description=descricao[:2000],
+    extra = {"cover": str(capa)} if capa and Path(capa).exists() else {}  # se a capa falhar, posta assim mesmo
+    falhas = U.upload_video(str(arquivo), description=descricao[:2000], **extra,
                             browser=tk.get("navegador", "chrome"), headless=False, **auth)
     veredito(_estado["clicou"], _estado["confirmou"], falhas)
 
@@ -169,13 +170,14 @@ def limpar_hashtags(descricao, maximo=6):
 
 
 # ------------------------------------------------------------ postagem
-def postar(cfg, arquivo, descricao):
+def postar(cfg, arquivo, descricao, capa=None):
     """Posta em um processo separado: o Playwright só funciona 1 vez por processo,
     então cada upload ganha um Python novo (corrige o erro 'Sync API inside the asyncio loop')."""
     descricao = limpar_hashtags(descricao)
     base = Path(cfg["_base"])
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8", dir=base / "tmp") as f:
-        json.dump({"cfg": cfg, "arquivo": str(arquivo), "descricao": descricao}, f, default=str, ensure_ascii=False)
+        json.dump({"cfg": cfg, "arquivo": str(arquivo), "descricao": descricao,
+                   "capa": str(capa) if capa else None}, f, default=str, ensure_ascii=False)
         payload = f.name
     try:
         r = subprocess.run([sys.executable, "-m", "cortes.postar", payload], cwd=str(base),
@@ -204,7 +206,7 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     dados = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     try:
-        _postar_direto(dados["cfg"], dados["arquivo"], dados["descricao"])
+        _postar_direto(dados["cfg"], dados["arquivo"], dados["descricao"], dados.get("capa"))
     except Exception as e:
         print(f"ERRO: {e}", file=sys.stderr)
         incerto = isinstance(e, PostagemIncerta) or (_estado["clicou"] and not _estado["confirmou"])

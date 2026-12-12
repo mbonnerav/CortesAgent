@@ -486,9 +486,15 @@ def _postar(db, cfg, c, esperar=True):
         return "curto"
     if esperar:
         time.sleep(random.randint(0, 600))  # pequena variação para não parecer robô
+    capa = None
+    if (cfg.get("tiktok") or {}).get("capa", True):
+        try:  # capa própria: selo "PARTE N" grande + título, legível na grade do perfil
+            capa = render.gerar_capa(cfg["_ffmpeg"], arq, dur, c["titulo"], c["parte"] if c["serie"] else None)
+        except Exception as e:
+            log.warning("Não consegui gerar a capa (%s) — o TikTok vai usar o 1º quadro", e)
     try:
-        log.info("Postando no TikTok: %s (%.0fs)", c["titulo"], dur)
-        postar.postar(cfg, arq, c["legenda"])
+        log.info("Postando no TikTok: %s (%.0fs)%s", c["titulo"], dur, " com capa" if capa else "")
+        postar.postar(cfg, arq, c["legenda"], capa=capa)
     except postar.PostagemIncerta as e:
         publicacao.registrar_incerto(db, c)
         log.warning("⚠️ '%s': %s. Marcado para VERIFICAR no painel; não vou repostar sozinho.", c["titulo"], e)
@@ -500,6 +506,9 @@ def _postar(db, cfg, c, esperar=True):
             log.warning("⚠️ '%s' falhou %d vezes e saiu da fila (dá para tentar de novo no painel).",
                         c["titulo"], r["tentativas"])
         return
+    finally:
+        if capa:
+            Path(capa).unlink(missing_ok=True)
     publicacao.zerar_espera(db)
     db.x("UPDATE cortes SET status='postado', postado=?, erro=NULL WHERE id=?", time.time(), c["id"])
     finalizar_post(db, cfg, c["id"])

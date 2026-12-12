@@ -5,6 +5,7 @@ from groq import Groq, RateLimitError
 
 from cortes.servicos.cota_db import CotaDB
 from cortes.servicos.llm import LLM, IAEsgotada
+from cortes import temas
 
 log = logging.getLogger("ia")
 JANELA_S = 12 * 60          # analisa o vídeo em blocos de 12 min
@@ -172,14 +173,20 @@ class IA:
             "- final_suspense: o final deixa suspense / vontade de ver a continuação?\n"
             "TEXTO_TOPO (fica no topo nos 3 primeiros segundos): curto, até 8 palavras, em forma de PERGUNTA ou "
             "MISTÉRIO, ex.: 'Esse bug do GTA 6 ninguém explicou...', 'O que tem dentro dessa caverna?'.\n"
+            "DESTAQUES: de 2 a 5 palavras FORTES que aparecem na fala do corte (nomes, números, 'nunca', 'proibido', "
+            "o objeto do mistério). Elas ficam em vermelho na legenda. Use a palavra exatamente como foi falada.\n"
             "TÍTULO (fica no topo depois): 3 a 7 palavras, CAIXA ALTA, cria curiosidade sem entregar o final, "
             "estilo: 'ELE NÃO SABIA QUE ESTAVA SENDO GRAVADO', 'NINGUÉM ESPERAVA ESSA RESPOSTA'. "
             "Proibido título descritivo/genérico tipo 'MOMENTO ENGRAÇADO'.\n"
             'Responda SÓ JSON: {"cortes":[{"inicio":seg,"fim":seg,'
             '"notas":{"gancho":n,"curiosidade":n,"virada":n,"final_suspense":n},'
-            '"teaser":{"inicio":seg,"fim":seg} ou null,"texto_topo":"...","titulo":"...",'
+            '"teaser":{"inicio":seg,"fim":seg} ou null,"texto_topo":"...","destaques":["..."],"titulo":"...",'
             '"legenda":"legenda do post, 1 frase + 1 pergunta pra gerar comentário","hashtags":"#a #b #c #d",'
             '"continua":true}]}')
+        nicho = temas.nicho_de(self.cfg, tema) or {}
+        if nicho.get("estilo_ia"):
+            # cada nicho tem o seu jeito de prender: o estilo dele vale por cima das regras gerais
+            sistema += f"\n\nESTILO DO NICHO \"{nicho['nome']}\" (siga à risca):\n{nicho['estilo_ia'].strip()}"
         candidatos = []
         if inicio_fixo is not None:
             blocos = [([f for f in frases if f[1] > inicio_fixo - 3], None)]
@@ -235,6 +242,9 @@ class IA:
             c["nota"] = round(sum(notas[k] * p for k, p in self.NOTAS.items()), 1)
             c["teaser"] = self.teaser_valido(c.get("teaser"), palavras, c["inicio"], c["fim"])
             c["texto_topo"] = str(c.get("texto_topo") or "").strip()[:70]
+            ds = c.get("destaques") if isinstance(c.get("destaques"), list) else []
+            c["destaques"] = [str(x).strip() for x in ds if str(x).strip()][:5]
+            c["nicho"] = nicho.get("nome")
             c["continua"] = bool(c.get("continua"))
             c["ia"] = self.ultimas.get("escolha")
             ok.append(c)
