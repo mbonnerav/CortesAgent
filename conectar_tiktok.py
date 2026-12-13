@@ -10,7 +10,25 @@ from cortes.servicos import tiktok_api
 BASE = Path(__file__).resolve().parent
 
 
+CHAVE_SANDBOX = "sbawmlc2nj64j2blfu"
+
+
+def _garantir_credenciais():
+    """Se faltar no .env, pergunta e grava (o segredo é digitado aqui, nunca vai para o Git)."""
+    env = config.ler_env(BASE / ".env")
+    if not (env.get("TIKTOK_CLIENT_KEY") or "").strip():
+        k = input(f"Client key do app (Enter = {CHAVE_SANDBOX}): ").strip() or CHAVE_SANDBOX
+        config.gravar_env(BASE, "TIKTOK_CLIENT_KEY", k)
+    if not (env.get("TIKTOK_CLIENT_SECRET") or "").strip():
+        print("Cole o Client secret (TikTok for Developers > Mb Take Studio > Sandbox > Credentials, no olhinho).")
+        sec = input("Client secret: ").strip()
+        if not sec:
+            sys.exit("Sem o Client secret não dá para conectar.")
+        config.gravar_env(BASE, "TIKTOK_CLIENT_SECRET", sec)
+
+
 def main():
+    _garantir_credenciais()
     cfg = config.carregar(BASE)
     cfg["_base"] = str(BASE)
     url, state = tiktok_api.url_autorizacao(cfg)
