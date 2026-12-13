@@ -103,7 +103,8 @@ def _quebrar_titulo(t, max_c=22):
     return "\\N".join(linhas[:3])
 
 
-LEG_MAX_CHARS = 16  # cabe numa linha em 1080px com a fonte da legenda
+LEG_MAX_CHARS = 13  # cabe numa linha em 1080px com a fonte da legenda
+LEG_MAX_PALAVRAS = 3  # estilo CapCut: poucas palavras por vez, grandes
 
 
 def _grupos_legenda(ws):
@@ -111,7 +112,7 @@ def _grupos_legenda(ws):
     grupos, g = [], []
     for w in ws:
         txt = " ".join(x["w"] for x in g + [w])
-        if g and (len(g) >= 4 or (len(g) >= 2 and len(txt) > LEG_MAX_CHARS)):
+        if g and (len(g) >= LEG_MAX_PALAVRAS or len(txt) > LEG_MAX_CHARS):
             grupos.append(g)
             g = []
         g.append(w)
@@ -152,12 +153,14 @@ def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", 
                 b = M(min(grupo[i + 1]["s"] if i + 1 < len(grupo) else fim_grupo, fim))
                 if b - a < 0.06:
                     b = a + 0.06
-                pop = "\\fscx112\\fscy112\\t(0,90,\\fscx100\\fscy100)" if i == 0 else ""
+                pop = "\\fscx70\\fscy70\\t(0,80,\\fscx108\\fscy108)\\t(80,150,\\fscx100\\fscy100)" if i == 0 else ""
                 def fmt(j, x):
                     t = _esc(x["w"]).upper()
                     if _norm(x["w"]) in dest:  # palavra-chave: vermelha e maior, sempre
                         return f"{{\\c{VERMELHO}\\fscx116\\fscy116}}{t}{{\\c&H00FFFFFF\\fscx100\\fscy100}}"
-                    return f"{{\\c{cor}}}{t}{{\\c&H00FFFFFF}}" if j == i else t
+                    # palavra que está sendo falada: colorida e 15% maior (karaokê estilo CapCut)
+                    return (f"{{\\c{cor}\\fscx115\\fscy115}}{t}{{\\c&H00FFFFFF\\fscx100\\fscy100}}"
+                            if j == i else t)
                 txt = " ".join(fmt(j, x) for j, x in enumerate(grupo))
                 linhas.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},Legenda,,0,0,0,,{{{pos}{pop}}}{txt}")
         off += duracao_final(segs)
@@ -203,7 +206,7 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Legenda,Arial Black,90,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,1,7,4,5,40,40,0,1
+Style: Legenda,Arial Black,100,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,1,8,5,5,40,40,0,1
 Style: Gancho,Arial Black,58,&H0000E5FF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,6,3,5,40,40,0,1
 Style: Titulo,Arial Black,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,3,20,0,8,60,60,0,1
 Style: Marca,Arial Black,34,&H60FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,2,0,7,40,40,0,1
@@ -553,6 +556,12 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
     cadeias_a = [_audio_pecas(i, segs) for i, (a, b, segs) in enumerate(pecas)]
     y_tit, y_leg = POSICOES.get(principal, (250, 1480))
     y_cta = y_gancho = None
+    if principal == "zoom" and not card:
+        alt = _par(W * zoom_jogo * 9 / 16)  # altura do vídeo na tela
+        topo_v = (H - alt) // 2 + 60
+        y_tit = max(200, topo_v - 260)
+        y_leg = topo_v + alt - 40          # legenda "montada" na borda de baixo do vídeo (como no CapCut)
+        y_gancho = topo_v - 30
     if any(cards):
         # textos colados no card: título logo acima, legenda logo abaixo, chamada final embaixo da legenda
         topo_card = (H - card[1]) // 2 + 60
@@ -561,14 +570,16 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
         y_leg = base_card + 150
         y_cta = min(H - 150, y_leg + 190)
         y_gancho = topo_card - 40
+    pos_marca = ((MARGEM_CARD + 22, topo_card + 18) if any(cards) else
+                 (30, topo_v + 16) if principal == "zoom" and not card else None)
     dur_f = sum(duracao_final(s) for _, _, s in pecas)
     t_corte = duracao_final(pecas[0][2]) if n > 1 else None  # momento em que o teaser vira o corte
     gerar_ass(palavras, pecas, corte.get("titulo", ""), cfg["video"]["cor_legenda"], ass, y_leg,
               gancho=corte.get("gancho", ""), cta=corte.get("cta"), texto_topo=corte.get("texto_topo", ""),
               rotulo=corte.get("rotulo", ""), y_titulo=y_tit, y_cta=y_cta, destaques=corte.get("destaques"),
               y_gancho=y_gancho, credito=corte.get("canal") or "",
-              marca=((MARGEM_CARD + 22, topo_card + 18, v.get("marca", "@mbtake99"))
-                     if any(cards) and v.get("marca", "@mbtake99") else None), **({"cor_gancho": GANCHO_CORES[visual][0], "caixa_gancho": GANCHO_CORES[visual][1]}
+              marca=((pos_marca[0], pos_marca[1], v.get("marca", "@mbtake99"))
+                     if pos_marca and v.get("marca", "@mbtake99") else None), **({"cor_gancho": GANCHO_CORES[visual][0], "caixa_gancho": GANCHO_CORES[visual][1]}
                                     if visual in GANCHO_CORES else {}))
     # zoom: empurrão lento dentro de cada trecho + punch-in nos trechos alternados + "soco" no começo
     zs, ps, acc, j = [], [], 0.0, 0
@@ -598,7 +609,8 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
     flash = (f",eq=brightness='0.28*max(0\\,1-abs(t-{t_corte:.3f})/0.09)':eval=frame"
              if t_corte and v.get("efeitos", True) else "")
     barra = (f"color=c=0xFE2C55:s={W}x12:d={dur_f + 1:.2f}[pb];"
-             f"[vs][pb]overlay=x='-{W}+{W}*t/{dur_f:.3f}':y=0:shortest=1")
+             f"[vs][pb]overlay=x='-{W}+{W}*t/{dur_f:.3f}':y=0:shortest=1"
+             if v.get("barra_progresso", False) else "[vs]null")
     juntar = "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vc]"
     juntar_a = "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[ac]"
     # ----- som: voz + música com ducking (abaixa sozinha quando tem fala) + whoosh na transição
