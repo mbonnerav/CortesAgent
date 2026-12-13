@@ -16,6 +16,13 @@ tiktok:
   aprovacao_manual: false       # true = nada posta sem você aprovar no painel
   postar_automatico: true        # false = só gera os cortes na pasta "prontos"
   capa: false                    # capa própria trava o botão Publicar (desde 08/12); false = TikTok usa o 1º quadro
+  # Como postar: "navegador" (robô no Chrome, jeito antigo) ou "api_rascunho" (API oficial do TikTok:
+  # o vídeo cai nos rascunhos/caixa de entrada do app e você publica com um toque). Para api_rascunho:
+  # TIKTOK_CLIENT_KEY e TIKTOK_CLIENT_SECRET no .env e rode `python conectar_tiktok.py` uma vez.
+  modo_postagem: "navegador"
+  client_key: "${TIKTOK_CLIENT_KEY}"
+  client_secret: "${TIKTOK_CLIENT_SECRET}"
+  redirect_uri: "https://mbonnerav.github.io/CortesAgent/callback.html"
   navegador: "chrome"            # chrome ou edge
   max_posts_por_dia: 3           # mais que isso aumenta risco de bloqueio
   intervalo_min_entre_posts_h: 3.5 # espaçamento mínimo entre posts (horas)

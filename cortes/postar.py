@@ -174,6 +174,8 @@ def postar(cfg, arquivo, descricao, capa=None):
     """Posta em um processo separado: o Playwright só funciona 1 vez por processo,
     então cada upload ganha um Python novo (corrige o erro 'Sync API inside the asyncio loop')."""
     descricao = limpar_hashtags(descricao)
+    if (cfg.get("tiktok") or {}).get("modo_postagem", "navegador") == "api_rascunho":
+        return _postar_api(cfg, arquivo, descricao)
     base = Path(cfg["_base"])
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8", dir=base / "tmp") as f:
         json.dump({"cfg": cfg, "arquivo": str(arquivo), "descricao": descricao,
@@ -200,6 +202,21 @@ def postar(cfg, arquivo, descricao, capa=None):
         raise PostagemIncerta("sem confirmação do TikTok depois do clique em Publicar")
     if r.returncode != 0:
         raise RuntimeError(f"upload falhou (código {r.returncode}) — veja as linhas [upload] acima")
+
+
+def _postar_api(cfg, arquivo, descricao, avisar=None):
+    """Modo oficial: manda para os rascunhos do TikTok e avisa no celular com a legenda pronta para colar."""
+    from cortes.servicos import tiktok_api
+    tiktok_api.enviar_rascunho(cfg, arquivo)  # ErroTikTok = não chegou ao TikTok; o agente tenta de novo depois
+    log.info("📥 Enviado para os rascunhos do TikTok — publique pelo app")
+    if avisar is None:
+        from cortes.config import chaves_do_ambiente
+        from cortes.servicos import avisos
+        avisar = lambda t, x: avisos.enviar_todos(chaves_do_ambiente(cfg["_base"]), t, x)
+    try:
+        avisar("Vídeo novo nos rascunhos do TikTok", "Abra o TikTok e publique. Legenda:\n\n" + descricao)
+    except Exception as e:
+        log.warning("Aviso da legenda não enviado: %s", type(e).__name__)
 
 
 if __name__ == "__main__":
