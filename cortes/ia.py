@@ -388,7 +388,13 @@ class IA:
             marca = "  " if (a < inicio - 0.5 or a > fim) else "▶ "
             linhas.append(f"{marca}{i}. [{a - inicio:+.0f}s] {t}")
         from cortes.temas import nicho_de
-        canal = (nicho_de(self.cfg, tema) or {}).get("descricao") or ag.get("descricao_canal") or self.CANAL_PADRAO
+        nicho = nicho_de(self.cfg, tema) or {}
+        canal = nicho.get("descricao") or ag.get("descricao_canal") or self.CANAL_PADRAO
+        if nicho.get("nome"):
+            # o tema da busca não garante o assunto do trecho (ex.: canal de "lendas" que também posta vídeo de carro)
+            canal += (f"\nEste corte é para o nicho \"{nicho['nome']}\". Se o ASSUNTO do trecho não for desse nicho "
+                      f"(ex.: carro, compras ou fofoca num corte de mistério), bloqueio=true com motivo_bloqueio "
+                      f"'fora do nicho'.")
         u = (f"Vídeo de origem: {titulo_video}\nAssunto: {tema}\nTítulo na tela: {titulo}\nLegenda do post: {legenda}\n"
              f"Corte atual: {fim - inicio:.0f}s{' (vai virar série Parte 1/2/3)' if serie else ''}. "
              f"Frases marcadas com ▶ estão DENTRO do corte; as outras são o que vem antes/depois (pode usar no ajuste).\n"
