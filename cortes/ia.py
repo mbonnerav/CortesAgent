@@ -319,7 +319,7 @@ class IA:
         "(ex.: nordestino, baiano, gringo), cor/etnia, religião, orientação sexual, gênero, deficiência ou aparência — "
         "mesmo em tom de brincadeira e mesmo dirigido a personagem do jogo; incentivo a violência contra pessoas reais; "
         "acusação de crime contra pessoa real; "
-        "tragédia ou morte real explorada; cena de novela, filme, série, clipe musical ou transmissão esportiva; "
+        "tragédia ou morte real explorada; cena de novela, filme, série de TV/streaming, clipe musical ou transmissão esportiva (vídeo de youtuber, mesmo em série de episódios, é PERMITIDO); "
         "tutorial/passo a passo de menu (salvar, carregar, configurar) sem momento marcante; abertura de vídeo "
         "('fala galera', 'deixa o like') ou encerramento.\n"
         "\nAJUSTE: se o momento é bom mas o corte começa ou termina no lugar errado (frase solta antes do gancho, "
@@ -363,8 +363,8 @@ class IA:
         "deficiência, aparência), mesmo de brincadeira e mesmo contra personagem; 4) incentivo a violência contra "
         "pessoas reais; 5) acusação de crime contra pessoa real; 6) tragédia ou morte real; 7) obra comercial de TV, "
         "cinema, música ou esporte: cena de novela, filme, série de TV/streaming, desenho, clipe musical, transmissão esportiva "
-        "(pistas: nomes de personagens de novela/filme, título do vídeo de origem citando novela, filme, série, "
-        "capítulo, cena, trailer de filme, jogo de futebol). Na dúvida, bloqueie.")
+        "(pistas: nomes de personagens de novela/filme, título citando novela, filme, série de TV, trailer, jogo de "
+        "futebol). Na dúvida nos itens 1 a 6, bloqueie; no item 7, vídeo de youtuber/podcast é sempre permitido.")
 
     def checar_bloqueio(self, texto, titulo_video, tema):
         r = self._chat("bloqueio", self.BLOQUEIO_SISTEMA,

@@ -22,3 +22,4 @@ Mudou o visual? Anote aqui o porquê e a data.
 - 12/12: palavra falada pintada de verde o tempo todo matava o destaque → cor só na ênfase.
 - 12/12: recorte "ROSTO" mostrava só 30% da tela → `layout: inteiro`.
 - 12/12: capa própria travava o botão Publicar do TikTok → `capa: false`.
+- 12/12: revisor reprovava vídeo de youtuber (Caçadores de Lendas) como "obra de terceiros" → vídeos de youtubers, podcasts e vlogs são permitidos com crédito; bloqueio de obra com dono só para TV, cinema, música e esporte.
