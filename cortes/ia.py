@@ -305,6 +305,9 @@ class IA:
         "a fala é narração ou reação do streamer. Transcrição automática de gente reagindo parece bagunçada: "
         "gritos, risadas (kkkk), 'mano', 'olha isso', frases curtas — isso é BOM sinal de momento forte, não 'confusão'.\n"
         "Gameplay de videogame (GTA etc.) e reação de streamer são PERMITIDOS: não reprove por 'direitos autorais' de jogo.\n"
+        "Vídeos de youtubers, podcasts e vlogs (investigação paranormal, lendas, curiosidades, treino, entrevistas) também "
+        "são PERMITIDOS, com crédito ao canal: ser 'vídeo de outro canal' ou 'série de um youtuber' NÃO é motivo de bloqueio. "
+        "O bloqueio de obra com dono vale só para TV, cinema, música e esporte.\n"
         "\nDê uma nota para cada critério:\n"
         "- gancho (0-3): os primeiros 3 segundos fazem parar o dedo? (pergunta, 'olha isso', algo absurdo, promessa clara)\n"
         "- entendimento (0-2): alguém que nunca viu o vídeo entende o que está rolando sem contexto anterior?\n"
@@ -350,14 +353,16 @@ class IA:
         return out
 
     BLOQUEIO_SISTEMA = (
-        "Você é o filtro de segurança de um canal brasileiro de cortes no TikTok (GTA 6 e mistérios reais). Responda só se o corte "
-        "deve ser BLOQUEADO. Gameplay de videogame e reação de streamer são permitidos. BLOQUEIE se houver: "
+        "Você é o filtro de segurança de um canal brasileiro de cortes no TikTok (GTA 6, mistérios, Bistecone e musculação). "
+        "Responda só se o corte deve ser BLOQUEADO. São PERMITIDOS, sempre com crédito ao canal: gameplay, reação de "
+        "streamer e vídeos de youtubers/podcasts/vlogs (investigação paranormal, lendas, curiosidades, treino, entrevistas). "
+        "Ser 'vídeo de outro canal' NÃO é motivo para bloquear. BLOQUEIE se houver: "
         "1) propaganda, patrocínio, cupom, link na bio, ou divulgação de casa de apostas/bet/cassino/jogo do tigrinho "
         "(aposta de brincadeira entre amigos ou desafio com o chat NÃO é motivo); 2) política partidária ou eleitoral; "
         "3) preconceito, xingamento ou piada contra grupo (origem/região, cor, religião, orientação sexual, gênero, "
         "deficiência, aparência), mesmo de brincadeira e mesmo contra personagem; 4) incentivo a violência contra "
-        "pessoas reais; 5) acusação de crime contra pessoa real; 6) tragédia ou morte real; 7) conteúdo que NÃO é de "
-        "videogame e tem dono: cena de novela, filme, série, desenho, clipe musical, transmissão esportiva "
+        "pessoas reais; 5) acusação de crime contra pessoa real; 6) tragédia ou morte real; 7) obra comercial de TV, "
+        "cinema, música ou esporte: cena de novela, filme, série de TV/streaming, desenho, clipe musical, transmissão esportiva "
         "(pistas: nomes de personagens de novela/filme, título do vídeo de origem citando novela, filme, série, "
         "capítulo, cena, trailer de filme, jogo de futebol). Na dúvida, bloqueie.")
 
