@@ -1,6 +1,6 @@
 """Liga os avisos no seu WhatsApp (CallMeBot, grátis). Uso:  python ativar_whatsapp.py 5511999998888 SUA_APIKEY
 
-Antes, uma vez: no WhatsApp, salve o contato +34 644 51 95 23 e mande a ele a mensagem
+Antes, uma vez: no WhatsApp, salve o contato +34 621 34 34 03 e mande a ele a mensagem
     I allow callmebot to send me messages
 Ele responde com a sua apikey (confira o número atual em https://www.callmebot.com/blog/free-api-whatsapp-messages/).
 O número vai com DDI+DDD, só dígitos (Brasil: 55 + DDD + número).
