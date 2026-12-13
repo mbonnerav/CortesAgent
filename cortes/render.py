@@ -481,8 +481,11 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
         pecas.append((tz[0], tz[1], segmentos(palavras, tz[0], tz[1], cfg)))
     pecas.append((ini, fim, segmentos(palavras, ini, fim, cfg)))
     ass = pasta_saida / f"{nome}.ass"
-    principal, dados_p = _layout(video, ini, fim)
     v = cfg.get("video") or {}
+    if v.get("layout", "auto") == "inteiro":
+        principal, dados_p = "zoom", None  # mostra o quadro inteiro da fonte num card (sem recortar rosto/jogo)
+    else:
+        principal, dados_p = _layout(video, ini, fim)
     nicho = nicho_cfg(cfg, corte.get("nicho"))
     visual = nicho.get("visual") if v.get("visual_por_nicho", True) else None
     zoom_jogo = max(1.0, float(v.get("zoom_jogo", ZOOM_JOGO)))
