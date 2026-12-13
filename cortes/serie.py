@@ -211,7 +211,7 @@ def gerar_proxima(db, cdb, cfg, ia, r, pastas, motivo):
         corte = {"inicio": inicio - off, "fim": fim - off, "titulo": titulo, "rotulo": f"PARTE {parte}",
                  "texto_topo": k.get("texto_topo") or "O QUE ACONTECEU DEPOIS...",
                  "teaser": (tz[0] - off, tz[1] - off) if tz else None,
-                 "destaques": k.get("destaques") or [], "nicho": k.get("nicho"),
+                 "destaques": k.get("destaques") or [], "nicho": k.get("nicho"), "canal": r["canal"] or "",
                  "cta": cta_video(cfg, parte + 1) if mais else None}
         pal2 = [dict(w, s=w["s"] - off, e=w["e"] - off) for w in pal]
         nome = f"{dt.datetime.now():%Y%m%d_%H%M}_{(c['fonte'] if c else 'x')}_parte{parte}"

@@ -121,7 +121,7 @@ VERMELHO = "&H003C3CFF"  # destaque das palavras-chave (BGR)
 
 def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", cta=None, texto_topo="", rotulo="",
               y_titulo=250, y_cta=None, destaques=None, y_gancho=None, caixa_gancho="&H00000000",
-              cor_gancho="&H0000E5FF"):
+              cor_gancho="&H0000E5FF", credito=""):
     dest = {_norm(x) for d in (destaques or []) for x in str(d).split() if len(_norm(x)) >= 3}
     """pecas = [(ini, fim, segs), ...] na ordem em que aparecem no vídeo final (teaser, corte)."""
     linhas = []
@@ -174,6 +174,10 @@ def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", 
     if dur > 8:
         linhas.append(f"Dialogue: 2,{_ts(dur - 2.2)},{_ts(dur)},Gancho,,0,0,0,,"
                       f"{{\\an5\\pos({W // 2},{y_cta or y_legenda - 190})\\fad(150,0)}}{_quebrar_titulo(_esc(cta).upper(), 24)}")
+    if credito:  # crédito do canal gravado no vídeo: vale mesmo quando a legenda do post não leva o texto
+        fim_cred = dur - 2.2 if dur > 8 else dur  # some quando entra a chamada final
+        linhas.append(f"Dialogue: 0,{_ts(0)},{_ts(fim_cred)},Credito,,0,0,0,,"
+                      f"{{\\an8\\pos({W // 2},{y_legenda + 105})}}CRÉDITO: {_esc(credito).upper()}")
     cab = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -185,6 +189,7 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Legenda,Arial Black,90,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,1,7,4,5,40,40,0,1
 Style: Gancho,Arial Black,58,&H0000E5FF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,6,3,5,40,40,0,1
 Style: Titulo,Arial Black,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,3,20,0,8,60,60,0,1
+Style: Credito,Arial,40,&H30FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,3,0,8,40,40,0,1
 Style: Topo,Arial Black,100,{cor_gancho},&H00FFFFFF,{caixa_gancho},&H00000000,1,0,0,0,100,100,0,0,3,22,0,8,50,50,0,1
 
 [Events]
@@ -535,7 +540,7 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
     gerar_ass(palavras, pecas, corte.get("titulo", ""), cfg["video"]["cor_legenda"], ass, y_leg,
               gancho=corte.get("gancho", ""), cta=corte.get("cta"), texto_topo=corte.get("texto_topo", ""),
               rotulo=corte.get("rotulo", ""), y_titulo=y_tit, y_cta=y_cta, destaques=corte.get("destaques"),
-              y_gancho=y_gancho, **({"cor_gancho": GANCHO_CORES[visual][0], "caixa_gancho": GANCHO_CORES[visual][1]}
+              y_gancho=y_gancho, credito=corte.get("canal") or "", **({"cor_gancho": GANCHO_CORES[visual][0], "caixa_gancho": GANCHO_CORES[visual][1]}
                                     if visual in GANCHO_CORES else {}))
     # zoom: empurrão lento dentro de cada trecho + punch-in nos trechos alternados + "soco" no começo
     zs, ps, acc, j = [], [], 0.0, 0

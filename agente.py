@@ -370,7 +370,8 @@ def processar_fonte(db, cfg, ia, v, tema, pk):
             nota = (float(rv.get("nota", c["nota"])) + c["nota"]) / 2
             a, b = c["inicio"], c["fim"]
             eh_serie = serie.tem_continuacao(cfg, v["duracao"], b)  # sobra vídeo na fonte -> "Parte 1"
-            ck = dict(c, titulo=f"{c.get('titulo', '')} (PARTE 1)" if eh_serie else c.get("titulo", ""),
+            ck = dict(c, canal=v.get("canal") or "",
+                      titulo=f"{c.get('titulo', '')} (PARTE 1)" if eh_serie else c.get("titulo", ""),
                       rotulo="PARTE 1" if eh_serie else "",
                       cta=serie.cta_video(cfg, 2) if eh_serie else None)
             nome = f"{dt.datetime.now():%Y%m%d_%H%M}_{v['id']}_{i}_1"
