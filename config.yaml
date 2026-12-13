@@ -179,7 +179,7 @@ video:
   silencio_max_s: 0.6             # pausa maior que isso vira jump cut
   teaser: true                    # gancho no meio? os 2-3s mais fortes vão para o começo
   layout: "inteiro"               # "inteiro" = sempre o quadro inteiro da fonte num card; "auto" = recorta rosto/facecam
-  zoom_jogo: 1.0                  # gameplay: 1.0 = imagem inteira; 1.15 = um pouco mais perto (corta as laterais)
+  zoom_jogo: 1.12                 # gameplay: 1.0 = imagem inteira; 1.15 = um pouco mais perto (corta as laterais)
   punch_in: 0.03                  # zoom extra nos trechos alternados (0 desliga)
   punch_inicio: 0.05              # "soco" de zoom no começo (0 desliga)
   moldura: true                   # gameplay num "card" com cantos arredondados e sombra sobre o fundo desfocado

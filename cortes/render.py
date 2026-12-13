@@ -58,6 +58,20 @@ def mapear(t, segs):
     return acc / VELOC
 
 
+def tempos_destaque(palavras, pecas, destaques, maximo=8, espaco=1.4, inicio_min=0.6):
+    """Momentos (s, no vídeo final) em que cada palavra-chave é falada: alvo do zoom de impacto e do som."""
+    dest = {_norm(x) for d in (destaques or []) for x in str(d).split() if len(_norm(x)) >= 2}
+    tempos, off = [], 0.0
+    for ini, fim, segs in pecas:
+        for w in palavras:
+            if ini - 0.05 <= w["s"] and w["e"] <= fim + 0.05 and _norm(w["w"]) in dest:
+                t = off + mapear(w["s"] - ini, segs)
+                if t >= inicio_min and all(abs(t - x) >= espaco for x in tempos):
+                    tempos.append(round(t, 3))
+        off += duracao_final(segs)
+    return sorted(tempos)[:maximo]
+
+
 def duracao_final(segs):
     return sum(b - a for a, b in segs) / VELOC
 
@@ -121,7 +135,7 @@ VERMELHO = "&H003C3CFF"  # destaque das palavras-chave (BGR)
 
 def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", cta=None, texto_topo="", rotulo="",
               y_titulo=250, y_cta=None, destaques=None, y_gancho=None, caixa_gancho="&H00000000",
-              cor_gancho="&H0000E5FF", credito=""):
+              cor_gancho="&H0000E5FF", credito="", marca=None):
     dest = {_norm(x) for d in (destaques or []) for x in str(d).split() if len(_norm(x)) >= 3}
     """pecas = [(ini, fim, segs), ...] na ordem em que aparecem no vídeo final (teaser, corte)."""
     linhas = []
@@ -178,6 +192,9 @@ def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", 
         fim_cred = dur - 2.2 if dur > 8 else dur  # some quando entra a chamada final
         linhas.append(f"Dialogue: 0,{_ts(0)},{_ts(fim_cred)},Credito,,0,0,0,,"
                       f"{{\\an8\\pos({W // 2},{y_legenda + 105})}}CRÉDITO: {_esc(credito).upper()}")
+    if marca:  # assinatura do canal no canto do card (marca d'água discreta)
+        mx, my, txt = marca
+        linhas.append(f"Dialogue: 0,{_ts(0)},{_ts(dur)},Marca,,0,0,0,,{{\\an7\\pos({mx},{my})}}{_esc(txt)}")
     cab = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -189,6 +206,7 @@ Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour,
 Style: Legenda,Arial Black,90,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,1,7,4,5,40,40,0,1
 Style: Gancho,Arial Black,58,&H0000E5FF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,6,3,5,40,40,0,1
 Style: Titulo,Arial Black,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,3,20,0,8,60,60,0,1
+Style: Marca,Arial Black,34,&H60FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,2,0,7,40,40,0,1
 Style: Credito,Arial,40,&H30FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,3,0,8,40,40,0,1
 Style: Topo,Arial Black,100,{cor_gancho},&H00FFFFFF,{caixa_gancho},&H00000000,1,0,0,0,100,100,0,0,3,22,0,8,50,50,0,1
 
@@ -344,7 +362,7 @@ def _layout(video, ini, fim, forcar=None):
 
 
 # ------------------------------------------------------------------ acabamento profissional
-MARGEM_CARD = 40          # no ZOOM o jogo vira um "card" com margem, cantos arredondados e sombra
+MARGEM_CARD = 24          # no ZOOM o jogo vira um "card" com margem, cantos arredondados e sombra
 RAIO_CARD = 34
 SOMBRA = 36               # tamanho da sombra em volta do card (px)
 PUSH = 0.035              # zoom lento e contínuo dentro de cada trecho (sensação de câmera viva)
@@ -438,15 +456,16 @@ def _filtro_base(i, layout, dados, zoom_jogo=ZOOM_JOGO, card=None):
                 f"[g{i}]scale=-2:{baixo}:flags=lanczos,crop={W}:{baixo},eq=contrast=1.06:saturation=1.12,"
                 f"unsharp=5:5:0.4,setsar=1[bot{i}];"
                 f"[top{i}][bot{i}]vstack=inputs=2,drawbox=x=0:y={TOPO_SPLIT - 3}:w={W}:h=6:color=0xFE2C55:t=fill")
-    fundo = (f"[a{i}]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},boxblur=30:5,"
-             f"eq=brightness=-0.25:saturation=1.15[bg{i}];")
+    # desfoque feito em 1/4 da resolução e ampliado: mesmo visual, bem mais rápido (importante no servidor)
+    fundo = (f"[a{i}]scale={W // 4}:{H // 4}:force_original_aspect_ratio=increase,crop={W // 4}:{H // 4},"
+             f"boxblur=8:3,scale={W}:{H}:flags=bicubic,eq=brightness=-0.14:saturation=1.25[bg{i}];")
     if card:
         cw, ch, im, isb = card
         return (f"[{i}:v]split=2[a{i}][b{i}];" + fundo +
                 f"[b{i}]scale={_par(cw * zoom_jogo)}:{ch}:force_original_aspect_ratio=increase:flags=lanczos,"
                 f"crop={cw}:{ch},eq=contrast=1.06:saturation=1.12,unsharp=5:5:0.4,format=rgba[fr{i}];"
-                f"[{im}:v]format=gray[m{i}];[fr{i}][m{i}]alphamerge=shortest=1[fg{i}];"
-                f"[bg{i}][{isb}:v]overlay=(W-w)/2:(H-h)/2+72:shortest=1[bs{i}];"
+                f"[{im}:v]loop=loop=-1:size=1:start=0,format=gray[m{i}];[fr{i}][m{i}]alphamerge=shortest=1[fg{i}];"
+                f"[{isb}:v]loop=loop=-1:size=1:start=0[sb{i}];[bg{i}][sb{i}]overlay=(W-w)/2:(H-h)/2+72:shortest=1[bs{i}];"
                 f"[bs{i}][fg{i}]overlay=(W-w)/2:(H-h)/2+60:format=auto,format=yuv420p")
     return (f"[{i}:v]split=2[a{i}][b{i}];" + fundo +
             f"[b{i}]scale=trunc({W}*{zoom_jogo:.3f}/2)*2:-2:flags=lanczos,crop=min(iw\\,{W}):ih,"
@@ -515,10 +534,13 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
         layouts.append(layout)
         dadoss.append(dados)
         entradas += ["-ss", f"{a:.2f}", "-to", f"{b:.2f}", "-i", str(Path(video).resolve())]
+    entradas_audio = list(entradas)  # o áudio sai numa passada própria (ver "som" abaixo)
+    extra_a = n
     cards = []
     for i in range(n):
         if card and layouts[i] == "zoom":
-            entradas += ["-loop", "1", "-i", str(Path(card[2]).resolve()), "-loop", "1", "-i", str(Path(card[3]).resolve())]
+            # imagem lida 1x e repetida DENTRO do filtro (loop): "-loop 1" na entrada enchia a memória (>6 GB)
+            entradas += ["-i", str(Path(card[2]).resolve()), "-i", str(Path(card[3]).resolve())]
             cards.append((card[0], card[1], extra, extra + 1))
             extra += 2
         else:
@@ -527,7 +549,8 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
         sel = "+".join(f"between(t,{x:.3f},{y:.3f})" for x, y in segs)
         cadeias.append(f"{_filtro_base(i, layouts[i], dadoss[i], zoom_jogo, cards[i])},"
                        f"select='{sel}',setpts=N/FRAME_RATE/TB,"
-                       f"setpts=PTS/{VELOC},fps=30,setsar=1[v{i}];" + _audio_pecas(i, segs))
+                       f"setpts=PTS/{VELOC},fps=30,setsar=1[v{i}]")
+    cadeias_a = [_audio_pecas(i, segs) for i, (a, b, segs) in enumerate(pecas)]
     y_tit, y_leg = POSICOES.get(principal, (250, 1480))
     y_cta = y_gancho = None
     if any(cards):
@@ -543,7 +566,9 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
     gerar_ass(palavras, pecas, corte.get("titulo", ""), cfg["video"]["cor_legenda"], ass, y_leg,
               gancho=corte.get("gancho", ""), cta=corte.get("cta"), texto_topo=corte.get("texto_topo", ""),
               rotulo=corte.get("rotulo", ""), y_titulo=y_tit, y_cta=y_cta, destaques=corte.get("destaques"),
-              y_gancho=y_gancho, credito=corte.get("canal") or "", **({"cor_gancho": GANCHO_CORES[visual][0], "caixa_gancho": GANCHO_CORES[visual][1]}
+              y_gancho=y_gancho, credito=corte.get("canal") or "",
+              marca=((MARGEM_CARD + 22, topo_card + 18, v.get("marca", "@mbtake99"))
+                     if any(cards) and v.get("marca", "@mbtake99") else None), **({"cor_gancho": GANCHO_CORES[visual][0], "caixa_gancho": GANCHO_CORES[visual][1]}
                                     if visual in GANCHO_CORES else {}))
     # zoom: empurrão lento dentro de cada trecho + punch-in nos trechos alternados + "soco" no começo
     zs, ps, acc, j = [], [], 0.0, 0
@@ -558,37 +583,47 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
             j += 1
     zexp = "+".join(zs[:60]) or "0"
     pexp = "+".join(ps[:60]) or "0"
-    fator = (f"(1+{push:.3f}*({pexp})+{punch:.3f}*({zexp})+{punch_ini:.3f}*max(0,1-t/0.35))")
+    impactos = tempos_destaque(palavras, pecas, corte.get("destaques")) if v.get("impacto", True) else []
+    imp = float(v.get("impacto_zoom", 0.10))
+    # zoom de impacto: "soco" rápido na hora da palavra-chave que volta suave em 0,45s
+    iexp = "+".join(f"between(t,{x:.3f},{x + 0.45:.3f})*pow(1-(t-{x:.3f})/0.45,2)" for x in impactos) or "0"
+    fator = (f"(1+{push:.3f}*({pexp})+{punch:.3f}*({zexp})+{punch_ini:.3f}*max(0,1-t/0.35)+{imp:.3f}*({iexp}))")
+    # tremida curta (câmera) no começo e nas 2 primeiras palavras-chave; só existe quando há zoom sobrando
+    tremer = [0.0] + impactos[:2] if v.get("tremida", True) else []
+    sexp = "+".join(f"between(t,{x:.3f},{x + 0.28:.3f})" for x in tremer) or "0"
+    dx = f"14*sin(t*83)*({sexp})"
+    dy = f"10*cos(t*67)*({sexp})"
     zoom = (f"scale=w='trunc({W}*{fator}/2)*2':h='trunc({H}*{fator}/2)*2':eval=frame:flags=bicubic,"
-            f"crop={W}:{H}:(iw-{W})/2:(ih-{H})/2")
+            f"crop={W}:{H}:'max(0,min(iw-{W},(iw-{W})/2+{dx}))':'max(0,min(ih-{H},(ih-{H})/2+{dy}))'")
     flash = (f",eq=brightness='0.28*max(0\\,1-abs(t-{t_corte:.3f})/0.09)':eval=frame"
              if t_corte and v.get("efeitos", True) else "")
-    barra = (f"color=c=0xFE2C55:s={W}x14:d={dur_f + 1:.2f}[pb];"
-             f"[vs][pb]overlay=x='-{W}+{W}*t/{dur_f:.3f}':y={H - 14}:shortest=1")
-    juntar = "".join(f"[v{i}][a{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=1[vc][ac]"
+    barra = (f"color=c=0xFE2C55:s={W}x12:d={dur_f + 1:.2f}[pb];"
+             f"[vs][pb]overlay=x='-{W}+{W}*t/{dur_f:.3f}':y=0:shortest=1")
+    juntar = "".join(f"[v{i}]" for i in range(n)) + f"concat=n={n}:v=1:a=0[vc]"
+    juntar_a = "".join(f"[a{i}]" for i in range(n)) + f"concat=n={n}:v=0:a=1[ac]"
     # ----- som: voz + música com ducking (abaixa sozinha quando tem fala) + whoosh na transição
     audio, fonte_voz = [], "[ac]"
     mus = _musica(cfg, corte.get("nicho"))
     if mus:
         vol = float(v.get("musica_volume", 0.22))
-        entradas += ["-stream_loop", "-1", "-i", str(Path(mus).resolve())]
-        audio.append(f"[{extra}:a]atrim=0:{dur_f:.3f},asetpts=PTS-STARTPTS,aresample=48000,"
+        entradas_audio += ["-stream_loop", "-1", "-i", str(Path(mus).resolve())]
+        audio.append(f"[{extra_a}:a]atrim=0:{dur_f:.3f},asetpts=PTS-STARTPTS,aresample=48000,"
                      f"aformat=channel_layouts=stereo,volume={vol:.2f},afade=t=in:d=1.2,"
                      f"afade=t=out:st={max(0, dur_f - 1.5):.3f}:d=1.5[mus];"
                      f"[ac]asplit=2[voz][chave];"
                      f"[mus][chave]sidechaincompress=threshold=0.02:ratio=9:attack=15:release=400[mduck];"
                      f"[voz][mduck]amix=inputs=2:duration=first:normalize=0[am]")
         fonte_voz = "[am]"
-        extra += 1
+        extra_a += 1
         log.info("🎵 Música de fundo: %s", Path(mus).name)
     if t_corte and t_corte > 0.4 and v.get("efeitos", True):
         pico = 0.36
         atraso = int(max(0, t_corte - pico) * 1000)
         wh = _whoosh(cfg)
         if wh:
-            entradas += ["-i", str(Path(wh).resolve())]
-            src = f"[{extra}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.6"
-            extra += 1
+            entradas_audio += ["-i", str(Path(wh).resolve())]
+            src = f"[{extra_a}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.6"
+            extra_a += 1
         else:
             src = (f"anoisesrc=d=0.5:c=pink:a=0.5:r=48000,highpass=f=350,lowpass=f=4500,"
                    f"afade=t=in:d={pico}:curve=exp,afade=t=out:st={pico}:d=0.14,"
@@ -596,16 +631,40 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
         audio.append(f"{src},adelay={atraso}|{atraso}[wh];"
                      f"{fonte_voz}[wh]amix=inputs=2:duration=first:normalize=0[aw]")
         fonte_voz = "[aw]"
+    if v.get("sfx", True):
+        sons = []
+        if corte.get("texto_topo") or corte.get("gancho"):
+            sons.append("aevalsrc='0.9*sin(2*PI*(70-40*t)*t)*exp(-6*t)':s=48000:d=0.6")  # boom grave do gancho
+        for x in impactos:
+            ms = int(x * 1000)
+            sons.append(f"aevalsrc='0.5*sin(2*PI*1150*t)*exp(-38*t)+0.25*sin(2*PI*2300*t)*exp(-55*t)':s=48000:d=0.12,"
+                        f"adelay={ms}|{ms}")
+        if sons:
+            rot = "".join(f"[sx{j}]" for j in range(len(sons)))
+            audio.append(";".join(f"{x},aformat=channel_layouts=stereo,volume=0.55[sx{j}]" for j, x in enumerate(sons)) +
+                         f";{fonte_voz}{rot}amix=inputs={len(sons) + 1}:duration=first:normalize=0[asx]")
+            fonte_voz = "[asx]"
     filtro = (";".join(cadeias) + ";" + juntar + ";"
-              f"[vc]{VISUAIS.get(visual, '')}{zoom}{flash},subtitles={ass.name}[vs];{barra},format=yuv420p[v];"
-              + ("".join(x + ";" for x in audio)) +
-              f"{fonte_voz}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
+              f"[vc]{VISUAIS.get(visual, '')}{zoom}{flash},subtitles={ass.name}[vs];{barra},format=yuv420p[v]")
+    filtro_a = (";".join(cadeias_a) + ";" + juntar_a + ";" + ("".join(x + ";" for x in audio)) +
+                f"{fonte_voz}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
     saida = pasta_saida / f"{nome}.mp4"
-    cmd = [ffmpeg, "-y", "-loglevel", "error", *entradas, "-filter_complex", filtro, "-map", "[v]", "-map", "[a]",
-           *args_encoder(ffmpeg, cfg["video"]["encoder"]), "-r", "30",
+    som = pasta_saida / f"{nome}.som.wav"
+    # Áudio e vídeo em passadas separadas: no mesmo filtro o ffmpeg lia o áudio adiantado e guardava os quadros
+    # de vídeo na memória enquanto o vídeo (lento) era processado — passava de 6 GB num corte de 25s.
+    # Roda dentro da pasta para o caminho da legenda não ter "C:" (quebra o filtro no Windows).
+    r = subprocess.run([ffmpeg, "-y", "-loglevel", "error", *entradas_audio, "-filter_complex", filtro_a,
+                        "-map", "[a]", "-c:a", "pcm_s16le", "-t", f"{dur_f:.3f}", som.name],
+                       cwd=pasta_saida, capture_output=True, text=True)
+    if r.returncode != 0:
+        som.unlink(missing_ok=True)
+        raise RuntimeError(f"ffmpeg (áudio) falhou: {r.stderr[-800:]}")
+    entradas += ["-i", som.name]
+    cmd = [ffmpeg, "-y", "-loglevel", "error", *entradas, "-filter_complex", filtro, "-map", "[v]",
+           "-map", f"{extra}:a", *args_encoder(ffmpeg, cfg["video"]["encoder"]), "-r", "30",
            "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-t", f"{dur_f:.3f}", saida.name]
-    # roda dentro da pasta para o caminho da legenda não ter "C:" (quebra o filtro no Windows)
     r = subprocess.run(cmd, cwd=pasta_saida, capture_output=True, text=True)
+    som.unlink(missing_ok=True)
     if r.returncode != 0:
         raise RuntimeError(f"ffmpeg falhou: {r.stderr[-800:]}")
     ass.unlink(missing_ok=True)

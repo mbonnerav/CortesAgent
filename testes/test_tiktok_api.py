@@ -134,3 +134,11 @@ def test_postar_escolhe_modo_api(tmp_path, monkeypatch):
     monkeypatch.setattr(postar, "_postar_api", lambda c, a, d: chamou.append(d))
     postar.postar(cfg, "v.mp4", "Oi #a #a")
     assert chamou == ["Oi\n\n#a"]
+
+
+def test_tempos_destaque_espacados():
+    from cortes import render
+    pal = [{"w": w, "s": i * 0.5, "e": i * 0.5 + 0.4} for i, w in enumerate("oi glitch de 20 mil glitch dólares fim".split())]
+    pecas = [(0.0, 4.0, [(0.0, 4.0)])]
+    ts = render.tempos_destaque(pal, pecas, ["glitch", "20 mil"], espaco=1.0, inicio_min=0.3)
+    assert ts and all(b - a >= 1.0 for a, b in zip(ts, ts[1:]))
