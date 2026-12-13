@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mb Take Studio – conectar TikTok</title>
+<style>body{font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px;background:#111;color:#eee}
+code{display:block;word-break:break-all;background:#222;padding:12px;border-radius:8px;margin:12px 0}
+button{padding:10px 16px;border:0;border-radius:8px;background:#fe2c55;color:#fff;font-size:16px;cursor:pointer}</style></head>
+<body><h1>Mb Take Studio</h1><div id="r"></div>
+<script>
+const p=new URLSearchParams(location.search), r=document.getElementById('r');
+const t=s=>{const e=document.createElement('p');e.textContent=s;return e};
+if(p.get('error')){r.append(t('O TikTok não autorizou: '+(p.get('error_description')||p.get('error'))));}
+else if(p.get('code')){
+  r.append(t('Conta conectada. Copie o código abaixo e cole no painel do agente (aba TikTok).'));
+  const c=document.createElement('code');c.textContent=p.get('code');r.append(c);
+  const b=document.createElement('button');b.textContent='Copiar código';
+  b.onclick=()=>navigator.clipboard.writeText(p.get('code')).then(()=>b.textContent='Copiado!');r.append(b);
+} else { r.append(t('Esta página recebe o retorno do login do TikTok.')); }
+</script></body></html>
