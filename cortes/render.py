@@ -58,18 +58,27 @@ def mapear(t, segs):
     return acc / VELOC
 
 
-def tempos_destaque(palavras, pecas, destaques, maximo=8, espaco=1.4, inicio_min=0.6):
-    """Momentos (s, no vídeo final) em que cada palavra-chave é falada: alvo do zoom de impacto e do som."""
+ENFASE_MAX = 3      # palavras de ênfase por clipe: a ênfase só funciona porque é rara (Edit Labs: ~2 por clipe)
+ENFASE_ESPACO = 3.0
+
+
+def palavras_enfase(palavras, pecas, destaques, maximo=ENFASE_MAX, espaco=ENFASE_ESPACO, inicio_min=0.6):
+    """[(tempo no vídeo final, índice da peça, início original da palavra)] das palavras de ênfase."""
     dest = {_norm(x) for d in (destaques or []) for x in str(d).split() if len(_norm(x)) >= 2}
-    tempos, off = [], 0.0
-    for ini, fim, segs in pecas:
+    achadas, off = [], 0.0
+    for k, (ini, fim, segs) in enumerate(pecas):
         for w in palavras:
             if ini - 0.05 <= w["s"] and w["e"] <= fim + 0.05 and _norm(w["w"]) in dest:
                 t = off + mapear(w["s"] - ini, segs)
-                if t >= inicio_min and all(abs(t - x) >= espaco for x in tempos):
-                    tempos.append(round(t, 3))
+                if t >= inicio_min and all(abs(t - x[0]) >= espaco for x in achadas):
+                    achadas.append((round(t, 3), k, w["s"]))
         off += duracao_final(segs)
-    return sorted(tempos)[:maximo]
+    return sorted(achadas)[:maximo]
+
+
+def tempos_destaque(palavras, pecas, destaques, **kw):
+    """Momentos (s, no vídeo final) das palavras de ênfase: onde entram o punch-in e o som."""
+    return [t for t, _, _ in palavras_enfase(palavras, pecas, destaques, **kw)]
 
 
 def duracao_final(segs):
@@ -103,20 +112,22 @@ def _quebrar_titulo(t, max_c=22):
     return "\\N".join(linhas[:3])
 
 
-LEG_MAX_CHARS = 13  # cabe numa linha em 1080px com a fonte da legenda
-LEG_MAX_PALAVRAS = 3  # estilo CapCut: poucas palavras por vez, grandes
+LEG_MAX_CHARS = 14     # uma linha em 1080px no corpo da legenda
+LEG_MAX_PALAVRAS = 2   # medido na referência do Edit Labs: ~1,7 palavra por bloco, troca seca
 
 
-def _grupos_legenda(ws):
-    """2 a 4 palavras por vez (menos só quando a frase acaba ou a palavra é longa demais)."""
+def _grupos_legenda(ws, enfase=frozenset(), seg_de=lambda w: 0):
+    """Blocos de 1-2 palavras. A palavra de ênfase vai sozinha no bloco; bloco nunca atravessa um corte."""
     grupos, g = [], []
     for w in ws:
+        so = w["s"] in enfase
         txt = " ".join(x["w"] for x in g + [w])
-        if g and (len(g) >= LEG_MAX_PALAVRAS or len(txt) > LEG_MAX_CHARS):
+        if g and (so or g[-1]["s"] in enfase or len(g) >= LEG_MAX_PALAVRAS or len(txt) > LEG_MAX_CHARS
+                  or seg_de(w) != seg_de(g[-1])):
             grupos.append(g)
             g = []
         g.append(w)
-        if len(g) >= 2 and w["w"].endswith((".", "?", "!", ",")):
+        if w["w"].endswith((".", "?", "!", ",")):
             grupos.append(g)
             g = []
     if g:
@@ -137,32 +148,37 @@ VERMELHO = "&H003C3CFF"  # destaque das palavras-chave (BGR)
 def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", cta=None, texto_topo="", rotulo="",
               y_titulo=250, y_cta=None, destaques=None, y_gancho=None, caixa_gancho="&H00000000",
               cor_gancho="&H0000E5FF", credito="", marca=None):
-    dest = {_norm(x) for d in (destaques or []) for x in str(d).split() if len(_norm(x)) >= 3}
-    """pecas = [(ini, fim, segs), ...] na ordem em que aparecem no vídeo final (teaser, corte)."""
+    """pecas = [(ini, fim, segs), ...] na ordem em que aparecem no vídeo final (teaser, corte).
+    Legenda no padrão medido (Edit Labs / motion-vox): blocos curtos trocando a seco no tempo da palavra, branca com
+    sombra, e a ênfase (no máximo 3 por clipe) sozinha, maior, em itálico serifado; só ela leva cor."""
     linhas = []
     pos = f"\\an5\\pos({W // 2},{y_legenda})"
+    enf = palavras_enfase(palavras, pecas, destaques)
     off = 0.0
-    for ini, fim, segs in pecas:
+    for k, (ini, fim, segs) in enumerate(pecas):
         M = lambda t, ini=ini, segs=segs, off=off: off + mapear(t - ini, segs)
+        enf_aqui = {s0 for _, kk, s0 in enf if kk == k}
+        cores = {s0 for _, kk, s0 in enf[:2] if kk == k}  # cor só nas 2 primeiras ênfases do clipe
+
+        def seg_de(w, ini=ini, segs=segs):
+            t = w["s"] - ini
+            return next((j for j, (a, b) in enumerate(segs) if a - 0.05 <= t <= b + 0.05), -1)
+
         ws = [w for w in palavras if w["s"] >= ini - 0.05 and w["e"] <= fim + 0.05]
-        grupos = _grupos_legenda(ws)
+        grupos = _grupos_legenda(ws, enf_aqui, seg_de)
         for gi, grupo in enumerate(grupos):
-            fim_grupo = grupos[gi + 1][0]["s"] if gi + 1 < len(grupos) else grupo[-1]["e"] + 0.3
-            for i, w in enumerate(grupo):
-                a = M(w["s"])
-                b = M(min(grupo[i + 1]["s"] if i + 1 < len(grupo) else fim_grupo, fim))
-                if b - a < 0.06:
-                    b = a + 0.06
-                pop = "\\fscx70\\fscy70\\t(0,80,\\fscx108\\fscy108)\\t(80,150,\\fscx100\\fscy100)" if i == 0 else ""
-                def fmt(j, x):
-                    t = _esc(x["w"]).upper()
-                    if _norm(x["w"]) in dest:  # palavra-chave: vermelha e maior, sempre
-                        return f"{{\\c{VERMELHO}\\fscx116\\fscy116}}{t}{{\\c&H00FFFFFF\\fscx100\\fscy100}}"
-                    # palavra que está sendo falada: colorida e 15% maior (karaokê estilo CapCut)
-                    return (f"{{\\c{cor}\\fscx115\\fscy115}}{t}{{\\c&H00FFFFFF\\fscx100\\fscy100}}"
-                            if j == i else t)
-                txt = " ".join(fmt(j, x) for j, x in enumerate(grupo))
-                linhas.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},Legenda,,0,0,0,,{{{pos}{pop}}}{txt}")
+            prox = grupos[gi + 1][0]["s"] if gi + 1 < len(grupos) else grupo[-1]["e"] + 0.3
+            a = M(grupo[0]["s"])
+            b = M(min(prox, grupo[-1]["e"] + 0.35, fim))
+            if b - a < 0.12:
+                b = a + 0.12
+            if grupo[0]["s"] in enf_aqui:
+                t = _esc(grupo[0]["w"]).upper()
+                c = f"\\c{cor}" if grupo[0]["s"] in cores else ""
+                linhas.append(f"Dialogue: 1,{_ts(a)},{_ts(b)},Enfase,,0,0,0,,{{{pos}{c}}}{t}")
+            else:
+                txt = " ".join(_esc(x["w"]).upper() for x in grupo)
+                linhas.append(f"Dialogue: 0,{_ts(a)},{_ts(b)},Legenda,,0,0,0,,{{{pos}}}{txt}")
         off += duracao_final(segs)
     dur = off
     t_topo = min(3.0, dur) if texto_topo else 0.0
@@ -194,7 +210,7 @@ def gerar_ass(palavras, pecas, titulo, cor, destino, y_legenda=1290, gancho="", 
     if credito:  # crédito do canal gravado no vídeo: vale mesmo quando a legenda do post não leva o texto
         fim_cred = dur - 2.2 if dur > 8 else dur  # some quando entra a chamada final
         linhas.append(f"Dialogue: 0,{_ts(0)},{_ts(fim_cred)},Credito,,0,0,0,,"
-                      f"{{\\an8\\pos({W // 2},{y_legenda + 105})}}CRÉDITO: {_esc(credito).upper()}")
+                      f"{{\\an2\\pos({W // 2},{min(1420, y_legenda + 130)})}}CRÉDITO: {_esc(credito).upper()}")
     if marca:  # assinatura do canal no canto do card (marca d'água discreta)
         mx, my, txt = marca
         linhas.append(f"Dialogue: 0,{_ts(0)},{_ts(dur)},Marca,,0,0,0,,{{\\an7\\pos({mx},{my})}}{_esc(txt)}")
@@ -206,7 +222,8 @@ WrapStyle: 2
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Legenda,Arial Black,100,&H00FFFFFF,&H00FFFFFF,&H00000000,&H96000000,1,0,0,0,100,100,1,0,1,8,5,5,40,40,0,1
+Style: Legenda,Arial Black,80,&H00FFFFFF,&H00FFFFFF,&H00000000,&H61000000,1,0,0,0,100,100,1,0,1,2.5,5,5,80,80,0,1
+Style: Enfase,Georgia,165,&H00FFFFFF,&H00FFFFFF,&H00000000,&H61000000,1,1,0,0,100,100,0,0,1,3,6,5,80,80,0,1
 Style: Gancho,Arial Black,58,&H0000E5FF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,6,3,5,40,40,0,1
 Style: Titulo,Arial Black,76,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,0,0,3,20,0,8,60,60,0,1
 Style: Marca,Arial Black,34,&H60FFFFFF,&H00FFFFFF,&H00000000,&H00000000,1,0,0,0,100,100,1,0,1,2,0,7,40,40,0,1
@@ -560,7 +577,7 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
         alt = _par(W * zoom_jogo * 9 / 16)  # altura do vídeo na tela
         topo_v = (H - alt) // 2 + 60
         y_tit = max(200, topo_v - 260)
-        y_leg = topo_v + alt - 40          # legenda "montada" na borda de baixo do vídeo (como no CapCut)
+        y_leg = min(topo_v + alt - 30, 1300)  # na borda de baixo do vídeo e dentro da margem segura (y ≤ 1420)
         y_gancho = topo_v - 30
     if any(cards):
         # textos colados no card: título logo acima, legenda logo abaixo, chamada final embaixo da legenda
@@ -596,11 +613,12 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
     pexp = "+".join(ps[:60]) or "0"
     impactos = tempos_destaque(palavras, pecas, corte.get("destaques")) if v.get("impacto", True) else []
     imp = float(v.get("impacto_zoom", 0.10))
-    # zoom de impacto: "soco" rápido na hora da palavra-chave que volta suave em 0,45s
-    iexp = "+".join(f"between(t,{x:.3f},{x + 0.45:.3f})*pow(1-(t-{x:.3f})/0.45,2)" for x in impactos) or "0"
+    # punch-in na palavra de ênfase: aproxima em 0,3 s, SEGURA ~1,4 s e volta em 0,4 s. Zoom-relâmpago de 0,3 s
+    # lê como tique (regra do Edit Labs: punch-in de 1,05-1,15 com no mínimo 1,2 s, só em número/revelação/reação)
+    iexp = "+".join(f"min(1,max(0,(t-{x:.3f})/0.3))*min(1,max(0,({x + 2.1:.3f}-t)/0.4))" for x in impactos) or "0"
     fator = (f"(1+{push:.3f}*({pexp})+{punch:.3f}*({zexp})+{punch_ini:.3f}*max(0,1-t/0.35)+{imp:.3f}*({iexp}))")
     # tremida curta (câmera) no começo e nas 2 primeiras palavras-chave; só existe quando há zoom sobrando
-    tremer = [0.0] + impactos[:2] if v.get("tremida", True) else []
+    tremer = [0.0] if v.get("tremida", True) else []  # tremida só no impacto do gancho, nunca nas falas
     sexp = "+".join(f"between(t,{x:.3f},{x + 0.28:.3f})" for x in tremer) or "0"
     dx = f"14*sin(t*83)*({sexp})"
     dy = f"10*cos(t*67)*({sexp})"
@@ -653,13 +671,14 @@ def renderizar(ffmpeg, video, palavras, corte, cfg, pasta_saida, nome):
                         f"adelay={ms}|{ms}")
         if sons:
             rot = "".join(f"[sx{j}]" for j in range(len(sons)))
-            audio.append(";".join(f"{x},aformat=channel_layouts=stereo,volume=0.55[sx{j}]" for j, x in enumerate(sons)) +
+            audio.append(";".join(f"{x},aformat=channel_layouts=stereo,volume=0.16[sx{j}]" for j, x in enumerate(sons)) +
                          f";{fonte_voz}{rot}amix=inputs={len(sons) + 1}:duration=first:normalize=0[asx]")
             fonte_voz = "[asx]"
     filtro = (";".join(cadeias) + ";" + juntar + ";"
               f"[vc]{VISUAIS.get(visual, '')}{zoom}{flash},subtitles={ass.name}[vs];{barra},format=yuv420p[v]")
     filtro_a = (";".join(cadeias_a) + ";" + juntar_a + ";" + ("".join(x + ";" for x in audio)) +
-                f"{fonte_voz}loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[a]")
+                f"{fonte_voz}loudnorm=I=-14:TP=-1.2:LRA=11,aresample=48000,"
+                f"afade=t=out:st={max(0.0, dur_f - 0.1):.3f}:d=0.1[a]")
     saida = pasta_saida / f"{nome}.mp4"
     som = pasta_saida / f"{nome}.som.wav"
     # Áudio e vídeo em passadas separadas: no mesmo filtro o ffmpeg lia o áudio adiantado e guardava os quadros
