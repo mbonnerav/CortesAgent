@@ -34,5 +34,11 @@ if not novo:
     log.warning("🧪 Nenhum corte aprovado em 4 tentativas.")
     sys.exit(1)
 log.info("🧪 Corte pronto: %s (nota %.1f) — enviando", novo["titulo"], novo["nota"] or 0)
+import shutil
+from pathlib import Path
+copia = agente.BASE / "teste" / Path(novo["arquivo"]).name
+copia.parent.mkdir(exist_ok=True)
+shutil.copy2(novo["arquivo"], copia)  # o agente apaga o vídeo depois de postar: guarda uma cópia para conferir
+log.info("🧪 Cópia para conferir: %s", copia)
 agente._postar(db, cfg, novo, esperar=False)
 log.info("🧪 Fim do teste manual.")
